@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Volume Booster — усилитель громкости",
+  "version": "1.0.0",
+  "description": "Усиливает громкость звука на вкладке выше физического предела динамиков/наушников с безопасным лимитером, памятью настроек по сайтам и живым индикатором уровня.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab",
+    "tabCapture",
+    "offscreen",
+    "contextMenus"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/content-script.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Volume Booster",
+    "default_icon": {
+      "16": "public/icons/icon16.png",
+      "32": "public/icons/icon32.png",
+      "48": "public/icons/icon48.png",
+      "128": "public/icons/icon128.png"
+    }
+  },
+  "options_page": "options/options.html",
+  "icons": {
+    "16": "public/icons/icon16.png",
+    "32": "public/icons/icon32.png",
+    "48": "public/icons/icon48.png",
+    "128": "public/icons/icon128.png"
+  },
+  "commands": {
+    "increase-gain": {
+      "suggested_key": { "default": "Alt+Shift+Up" },
+      "description": "Увеличить усиление на 25%"
+    },
+    "decrease-gain": {
+      "suggested_key": { "default": "Alt+Shift+Down" },
+      "description": "Уменьшить усиление на 25%"
+    }
+  }
+}

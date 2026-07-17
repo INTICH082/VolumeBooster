@@ -1,0 +1,22 @@
+import { cp, mkdir } from "node:fs/promises";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const dist = path.join(root, "dist");
+
+async function copy(fromRel, toRel = fromRel) {
+  const from = path.join(root, fromRel);
+  const to = path.join(dist, toRel);
+  await mkdir(path.dirname(to), { recursive: true });
+  await cp(from, to, { recursive: true });
+}
+
+await copy("manifest.json");
+await copy("public/icons", "public/icons");
+await copy("src/popup/popup.html", "popup/popup.html");
+await copy("src/popup/popup.css", "popup/popup.css");
+await copy("src/options/options.html", "options/options.html");
+await copy("src/options/options.css", "options/options.css");
+await copy("src/offscreen/offscreen.html", "offscreen/offscreen.html");
+
+console.log("Статические файлы скопированы в dist/.");

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Volume Booster — настройки</title>
+    <link rel="stylesheet" href="./options.css" />
+  </head>
+  <body>
+    <main class="page">
+      <h1>Volume Booster</h1>
+      <p class="lede">Настройки по умолчанию и усиление, сохранённое для отдельных сайтов.</p>
+
+      <section class="card">
+        <h2>Значения по умолчанию для новых сайтов</h2>
+        <label class="row">
+          <span>Усиление по умолчанию</span>
+          <span class="row__control">
+            <input type="range" id="default-gain" min="0" max="5" step="0.05" value="1" />
+            <output id="default-gain-value">100%</output>
+          </span>
+        </label>
+        <label class="row">
+          <span>Лимитер включён по умолчанию</span>
+          <input type="checkbox" id="default-limiter" checked />
+        </label>
+        <label class="row">
+          <span>Использовать захват вкладки (tabCapture) как резервный способ для сайтов с CORS-защитой</span>
+          <input type="checkbox" id="tabcapture-fallback" checked />
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Сайты с сохранённым усилением</h2>
+        <p class="empty-state" id="empty-state" hidden>Пока нет ни одного сайта с изменённым усилением.</p>
+        <table class="sites-table" id="sites-table">
+          <thead>
+            <tr>
+              <th>Сайт</th>
+              <th>Усиление</th>
+              <th>Лимитер</th>
+              <th>Вкл.</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="sites-body"></tbody>
+        </table>
+      </section>
+
+      <footer class="page__footer">
+        <span id="save-indicator" class="save-indicator" aria-live="polite"></span>
+        <span class="version">v1.0.0</span>
+      </footer>
+    </main>
+    <script type="module" src="./options.js"></script>
+  </body>
+</html>

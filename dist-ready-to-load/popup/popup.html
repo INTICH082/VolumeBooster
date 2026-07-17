@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Volume Booster</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="panel__header">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <span class="brand__name">Volume&nbsp;Booster</span>
+        </div>
+        <label class="power-switch" title="Включить/выключить для этого сайта">
+          <input type="checkbox" id="enabled-toggle" checked />
+          <span class="power-switch__track"><span class="power-switch__thumb"></span></span>
+        </label>
+      </header>
+
+      <p class="origin" id="origin-label">example.com</p>
+
+      <section class="meter" aria-label="Индикатор уровня сигнала">
+        <div class="meter__bars" id="meter-bars"></div>
+        <div class="meter__scale">
+          <span>−24</span><span>−12</span><span>−6</span><span>0</span><span class="meter__scale-hot">+6dB</span>
+        </div>
+      </section>
+
+      <section class="gain-control">
+        <div class="gain-readout">
+          <span class="gain-readout__value" id="gain-percent">100%</span>
+          <span class="gain-readout__db" id="gain-db">0.0 dB</span>
+        </div>
+        <input
+          type="range"
+          id="gain-slider"
+          min="0"
+          max="5"
+          step="0.05"
+          value="1"
+          aria-label="Уровень усиления"
+        />
+        <div class="gain-control__ticks">
+          <span>0%</span>
+          <span>100%</span>
+          <span>250%</span>
+          <span>500%</span>
+        </div>
+      </section>
+
+      <section class="presets" aria-label="Быстрые пресеты">
+        <button type="button" class="preset" data-gain="1">100%</button>
+        <button type="button" class="preset" data-gain="1.5">150%</button>
+        <button type="button" class="preset" data-gain="2">200%</button>
+        <button type="button" class="preset" data-gain="3">300%</button>
+      </section>
+
+      <section class="options">
+        <label class="option-row">
+          <span>Лимитер (защита от искажений)</span>
+          <input type="checkbox" id="limiter-toggle" checked />
+        </label>
+        <p class="clip-warning" id="clip-warning" role="status" hidden>
+          ⚠ Уровень зашкаливает — включите лимитер или снизьте усиление
+        </p>
+      </section>
+
+      <footer class="panel__footer">
+        <button type="button" id="options-link" class="link-button">Настройки и сайты</button>
+        <span class="hint">⌥⇧↑ / ⌥⇧↓ — быстрая регулировка</span>
+      </footer>
+    </main>
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>
