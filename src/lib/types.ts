@@ -1,39 +1,124 @@
+export interface EqSettings {
+  bass: number;
+  mid: number;
+  treble: number;
+}
+
 export interface SiteSettings {
   gain: number;
   enabled: boolean;
   limiterEnabled: boolean;
+  eq: EqSettings;
+  noiseGateEnabled: boolean;
+  noiseGateThreshold: number;
+  mono: boolean;
+  pan: number;
 }
 
 export interface GlobalSettings {
   defaultGain: number;
   defaultLimiterEnabled: boolean;
   useTabCaptureFallback: boolean;
+  defaultEq: EqSettings;
 }
+
+export const DEFAULT_EQ: EqSettings = { bass: 0, mid: 0, treble: 0 };
 
 export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
   defaultGain: 1,
   defaultLimiterEnabled: true,
   useTabCaptureFallback: true,
+  defaultEq: DEFAULT_EQ,
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   gain: 1,
   enabled: true,
   limiterEnabled: true,
+  eq: DEFAULT_EQ,
+  noiseGateEnabled: false,
+  noiseGateThreshold: 0.02,
+  mono: false,
+  pan: 0,
 };
 
 export const MIN_GAIN = 0;
 export const MAX_GAIN = 5;
 export const GAIN_STEP = 0.05;
+export const MIN_EQ_DB = -15;
+export const MAX_EQ_DB = 15;
+
+export interface AudioPreset {
+  id: string;
+  label: string;
+  description: string;
+  gain: number;
+  eq: EqSettings;
+  noiseGateEnabled: boolean;
+  noiseGateThreshold: number;
+}
+
+export const AUDIO_PRESETS: AudioPreset[] = [
+  {
+    id: "normal",
+    label: "Обычный",
+    description: "Без обработки",
+    gain: 1,
+    eq: { bass: 0, mid: 0, treble: 0 },
+    noiseGateEnabled: false,
+    noiseGateThreshold: 0.02,
+  },
+  {
+    id: "music",
+    label: "Музыка",
+    description: "Больше баса и воздуха на верхах",
+    gain: 1.2,
+    eq: { bass: 5, mid: -1, treble: 3 },
+    noiseGateEnabled: false,
+    noiseGateThreshold: 0.02,
+  },
+  {
+    id: "voice",
+    label: "Подкаст / речь",
+    description: "Разборчивее голос, срезан гул",
+    gain: 1.3,
+    eq: { bass: -4, mid: 6, treble: 2 },
+    noiseGateEnabled: true,
+    noiseGateThreshold: 0.03,
+  },
+  {
+    id: "movie",
+    label: "Кино",
+    description: "Чёткие диалоги без потери эффектов",
+    gain: 1.15,
+    eq: { bass: 2, mid: 4, treble: 2 },
+    noiseGateEnabled: true,
+    noiseGateThreshold: 0.015,
+  },
+  {
+    id: "bass",
+    label: "Бас+",
+    description: "Максимум низких частот",
+    gain: 1.1,
+    eq: { bass: 10, mid: -2, treble: 0 },
+    noiseGateEnabled: false,
+    noiseGateThreshold: 0.02,
+  },
+];
 
 export type ExtensionMessage =
   | { type: "SET_GAIN"; origin: string; gain: number }
   | { type: "SET_ENABLED"; origin: string; enabled: boolean }
   | { type: "SET_LIMITER"; origin: string; limiterEnabled: boolean }
+  | { type: "SET_EQ"; origin: string; eq: EqSettings }
+  | { type: "SET_NOISE_GATE"; origin: string; enabled: boolean; threshold: number }
+  | { type: "SET_MONO"; origin: string; mono: boolean }
+  | { type: "SET_PAN"; origin: string; pan: number }
+  | { type: "APPLY_SETTINGS"; origin: string; settings: SiteSettings }
   | { type: "GET_STATE"; origin: string }
   | { type: "STATE_RESPONSE"; origin: string; settings: SiteSettings; meterSupported: boolean }
   | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean }
-  | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string; gain: number; limiterEnabled: boolean }
+  | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string }
   | { type: "STOP_TAB_CAPTURE"; tabId: number }
   | { type: "CONTENT_ATTACHED"; origin: string; elementCount: number }
   | { type: "REQUEST_TAB_CAPTURE_HINT"; origin: string };

@@ -18,5 +18,6 @@ await copy("src/popup/popup.css", "popup/popup.css");
 await copy("src/options/options.html", "options/options.html");
 await copy("src/options/options.css", "options/options.css");
 await copy("src/offscreen/offscreen.html", "offscreen/offscreen.html");
+await copy("src/worklet/noise-gate-processor.js", "worklet/noise-gate-processor.js");
 
 console.log("Статические файлы скопированы в dist/.");

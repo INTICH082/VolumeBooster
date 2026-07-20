@@ -34,8 +34,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
       type: "START_OFFSCREEN_CAPTURE",
       streamId,
       tabId,
-      gain: siteSettings.gain,
-      limiterEnabled: siteSettings.limiterEnabled,
+      settings: siteSettings,
     });
 
     tabsNeedingCapture.add(tabId);
@@ -137,4 +136,4 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
   return true;
 });
 
-export {};
+export { };

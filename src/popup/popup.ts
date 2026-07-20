@@ -1,15 +1,25 @@
 import { getSiteSettings, setSiteSettings } from "../lib/storage";
-import { gainToDb, originFromUrl, type ExtensionMessage } from "../lib/types";
+import { AUDIO_PRESETS, gainToDb, originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 
 const METER_BAR_COUNT = 28;
 
 const els = {
   enabledToggle: document.getElementById("enabled-toggle") as HTMLInputElement,
   limiterToggle: document.getElementById("limiter-toggle") as HTMLInputElement,
+  noiseGateToggle: document.getElementById("noise-gate-toggle") as HTMLInputElement,
+  noiseGateRow: document.getElementById("noise-gate-row") as HTMLElement,
+  noiseGateThreshold: document.getElementById("noise-gate-threshold") as HTMLInputElement,
+  monoToggle: document.getElementById("mono-toggle") as HTMLInputElement,
   originLabel: document.getElementById("origin-label") as HTMLElement,
   gainSlider: document.getElementById("gain-slider") as HTMLInputElement,
   gainPercent: document.getElementById("gain-percent") as HTMLElement,
   gainDb: document.getElementById("gain-db") as HTMLElement,
+  eqBass: document.getElementById("eq-bass") as HTMLInputElement,
+  eqMid: document.getElementById("eq-mid") as HTMLInputElement,
+  eqTreble: document.getElementById("eq-treble") as HTMLInputElement,
+  eqBassValue: document.getElementById("eq-bass-value") as HTMLOutputElement,
+  eqMidValue: document.getElementById("eq-mid-value") as HTMLOutputElement,
+  eqTrebleValue: document.getElementById("eq-treble-value") as HTMLOutputElement,
   meterBars: document.getElementById("meter-bars") as HTMLElement,
   clipWarning: document.getElementById("clip-warning") as HTMLElement,
   optionsLink: document.getElementById("options-link") as HTMLButtonElement,
@@ -55,10 +65,32 @@ function updateGainReadout(gain: number): void {
   els.gainPercent.textContent = `${Math.round(gain * 100)}%`;
   const db = gainToDb(gain);
   els.gainDb.textContent = Number.isFinite(db) ? `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB` : "-∞ dB";
+}
 
-  for (const preset of els.presets) {
-    const presetGain = Number(preset.dataset.gain);
-    preset.classList.toggle("is-active", Math.abs(presetGain - gain) < 0.02);
+function updateEqReadout(eq: { bass: number; mid: number; treble: number }): void {
+  els.eqBass.value = String(eq.bass);
+  els.eqMid.value = String(eq.mid);
+  els.eqTreble.value = String(eq.treble);
+  els.eqBassValue.textContent = formatDb(eq.bass);
+  els.eqMidValue.textContent = formatDb(eq.mid);
+  els.eqTrebleValue.textContent = formatDb(eq.treble);
+}
+
+function formatDb(value: number): string {
+  return `${value > 0 ? "+" : ""}${value}`;
+}
+
+function updateActivePresetHighlight(settings: SiteSettings): void {
+  const matched = AUDIO_PRESETS.find(
+    (p) =>
+      Math.abs(p.gain - settings.gain) < 0.02 &&
+      p.eq.bass === settings.eq.bass &&
+      p.eq.mid === settings.eq.mid &&
+      p.eq.treble === settings.eq.treble &&
+      p.noiseGateEnabled === settings.noiseGateEnabled,
+  );
+  for (const btn of els.presets) {
+    btn.classList.toggle("is-active", btn.dataset.preset === matched?.id);
   }
 }
 
@@ -66,13 +98,47 @@ async function sendToActiveTab(message: ExtensionMessage): Promise<void> {
   if (activeTabId === null) return;
   try {
     await chrome.tabs.sendMessage(activeTabId, message);
-  } catch {}
+  } catch { }
 }
 
 async function applyGain(gain: number): Promise<void> {
   updateGainReadout(gain);
-  await setSiteSettings(origin, { gain });
+  const updated = await setSiteSettings(origin, { gain });
+  updateActivePresetHighlight(updated);
   await sendToActiveTab({ type: "SET_GAIN", origin, gain });
+}
+
+async function applyEq(): Promise<void> {
+  const eq = {
+    bass: Number(els.eqBass.value),
+    mid: Number(els.eqMid.value),
+    treble: Number(els.eqTreble.value),
+  };
+  updateEqReadout(eq);
+  const updated = await setSiteSettings(origin, { eq });
+  updateActivePresetHighlight(updated);
+  await sendToActiveTab({ type: "SET_EQ", origin, eq });
+}
+
+async function applyPreset(presetId: string): Promise<void> {
+  const preset = AUDIO_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return;
+
+  const updated = await setSiteSettings(origin, {
+    gain: preset.gain,
+    eq: preset.eq,
+    noiseGateEnabled: preset.noiseGateEnabled,
+    noiseGateThreshold: preset.noiseGateThreshold,
+  });
+
+  updateGainReadout(updated.gain);
+  updateEqReadout(updated.eq);
+  els.noiseGateToggle.checked = updated.noiseGateEnabled;
+  els.noiseGateRow.hidden = !updated.noiseGateEnabled;
+  els.noiseGateThreshold.value = String(updated.noiseGateThreshold);
+  updateActivePresetHighlight(updated);
+
+  await sendToActiveTab({ type: "APPLY_SETTINGS", origin, settings: updated });
 }
 
 async function init(): Promise<void> {
@@ -99,16 +165,28 @@ async function init(): Promise<void> {
   const settings = await getSiteSettings(origin);
   els.enabledToggle.checked = settings.enabled;
   els.limiterToggle.checked = settings.limiterEnabled;
+  els.monoToggle.checked = settings.mono;
+  els.noiseGateToggle.checked = settings.noiseGateEnabled;
+  els.noiseGateRow.hidden = !settings.noiseGateEnabled;
+  els.noiseGateThreshold.value = String(settings.noiseGateThreshold);
   updateGainReadout(settings.gain);
+  updateEqReadout(settings.eq);
+  updateActivePresetHighlight(settings);
   setControlsDisabled(!settings.enabled);
 
   els.gainSlider.addEventListener("input", () => {
     void applyGain(Number(els.gainSlider.value));
   });
 
+  for (const slider of [els.eqBass, els.eqMid, els.eqTreble]) {
+    slider.addEventListener("input", () => {
+      void applyEq();
+    });
+  }
+
   for (const preset of els.presets) {
     preset.addEventListener("click", () => {
-      void applyGain(Number(preset.dataset.gain));
+      void applyPreset(preset.dataset.preset ?? "normal");
     });
   }
 
@@ -125,6 +203,26 @@ async function init(): Promise<void> {
     await sendToActiveTab({ type: "SET_LIMITER", origin, limiterEnabled });
   });
 
+  els.noiseGateToggle.addEventListener("change", async () => {
+    const enabled = els.noiseGateToggle.checked;
+    els.noiseGateRow.hidden = !enabled;
+    const threshold = Number(els.noiseGateThreshold.value);
+    await setSiteSettings(origin, { noiseGateEnabled: enabled, noiseGateThreshold: threshold });
+    await sendToActiveTab({ type: "SET_NOISE_GATE", origin, enabled, threshold });
+  });
+
+  els.noiseGateThreshold.addEventListener("input", async () => {
+    const threshold = Number(els.noiseGateThreshold.value);
+    await setSiteSettings(origin, { noiseGateThreshold: threshold });
+    await sendToActiveTab({ type: "SET_NOISE_GATE", origin, enabled: els.noiseGateToggle.checked, threshold });
+  });
+
+  els.monoToggle.addEventListener("change", async () => {
+    const mono = els.monoToggle.checked;
+    await setSiteSettings(origin, { mono });
+    await sendToActiveTab({ type: "SET_MONO", origin, mono });
+  });
+
   els.optionsLink.addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
   });
@@ -139,6 +237,12 @@ async function init(): Promise<void> {
 function setControlsDisabled(disabled: boolean): void {
   els.gainSlider.disabled = disabled;
   els.limiterToggle.disabled = disabled;
+  els.noiseGateToggle.disabled = disabled;
+  els.noiseGateThreshold.disabled = disabled;
+  els.monoToggle.disabled = disabled;
+  els.eqBass.disabled = disabled;
+  els.eqMid.disabled = disabled;
+  els.eqTreble.disabled = disabled;
   for (const preset of els.presets) preset.disabled = disabled;
 }
 

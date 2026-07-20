@@ -1,6 +1,6 @@
 import { AudioBooster } from "../lib/audio-booster";
 import { getSiteSettings } from "../lib/storage";
-import { originFromUrl, type ExtensionMessage } from "../lib/types";
+import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 
 const origin = originFromUrl(location.href);
 
@@ -13,18 +13,23 @@ function findMediaElements(): HTMLMediaElement[] {
   return Array.from(document.querySelectorAll("audio, video"));
 }
 
-function ensureBooster(gain: number, limiterEnabled: boolean): AudioBooster {
+function ensureBooster(settings: SiteSettings): AudioBooster {
   if (!booster) {
-    booster = new AudioBooster(gain, limiterEnabled);
+    booster = new AudioBooster(settings.gain, settings.limiterEnabled, settings.eq);
+    booster.setPan(settings.pan);
+    booster.setMono(settings.mono);
+    if (settings.noiseGateEnabled) {
+      void booster.setNoiseGateEnabled(true, settings.noiseGateThreshold);
+    }
   }
   return booster;
 }
 
-async function attachAll(gain: number, limiterEnabled: boolean): Promise<void> {
+async function attachAll(settings: SiteSettings): Promise<void> {
   const elements = findMediaElements();
   if (elements.length === 0 && !booster) return;
 
-  const instance = ensureBooster(gain, limiterEnabled);
+  const instance = ensureBooster(settings);
   await instance.resume();
   armGestureResume(instance);
 
@@ -40,11 +45,11 @@ async function attachAll(gain: number, limiterEnabled: boolean): Promise<void> {
       type: "CONTENT_ATTACHED",
       origin,
       elementCount: attachedCount,
-    }).catch(() => {});
+    }).catch(() => { });
   }
 
   if (attachFailures > 0 && attachedCount === 0 && elements.length > 0) {
-    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin }).catch(() => {});
+    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin }).catch(() => { });
   }
 }
 
@@ -74,7 +79,7 @@ function startMeterReporting(): void {
       peak: reading.peak,
       rms: reading.rms,
       clipping: reading.clipping,
-    }).catch(() => {});
+    }).catch(() => { });
   }, 200);
 }
 
@@ -90,13 +95,13 @@ async function init(): Promise<void> {
   currentEnabled = settings.enabled;
 
   if (currentEnabled) {
-    await attachAll(settings.gain, settings.limiterEnabled);
+    await attachAll(settings);
     startMeterReporting();
   }
 
   const observer = new MutationObserver(() => {
     if (!currentEnabled) return;
-    void attachAll(booster?.getGain() ?? settings.gain, settings.limiterEnabled);
+    void getSiteSettings(origin).then((s) => attachAll(s));
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
@@ -124,12 +129,43 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       booster?.setLimiterEnabled(message.limiterEnabled);
       return false;
     }
+    case "SET_EQ": {
+      if (message.origin !== origin) return false;
+      booster?.setEq(message.eq);
+      return false;
+    }
+    case "SET_NOISE_GATE": {
+      if (message.origin !== origin) return false;
+      void booster?.setNoiseGateEnabled(message.enabled, message.threshold);
+      return false;
+    }
+    case "SET_MONO": {
+      if (message.origin !== origin) return false;
+      booster?.setMono(message.mono);
+      return false;
+    }
+    case "SET_PAN": {
+      if (message.origin !== origin) return false;
+      booster?.setPan(message.pan);
+      return false;
+    }
+    case "APPLY_SETTINGS": {
+      if (message.origin !== origin) return false;
+      const s = message.settings;
+      booster?.setGain(s.gain);
+      booster?.setEq(s.eq);
+      booster?.setLimiterEnabled(s.limiterEnabled);
+      booster?.setMono(s.mono);
+      booster?.setPan(s.pan);
+      void booster?.setNoiseGateEnabled(s.noiseGateEnabled, s.noiseGateThreshold);
+      return false;
+    }
     case "SET_ENABLED": {
       if (message.origin !== origin) return false;
       currentEnabled = message.enabled;
       if (currentEnabled) {
         void getSiteSettings(origin).then((s) => {
-          void attachAll(s.gain, s.limiterEnabled);
+          void attachAll(s);
           startMeterReporting();
         });
       } else {

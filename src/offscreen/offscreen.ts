@@ -1,11 +1,11 @@
 import { AudioBooster } from "../lib/audio-booster";
+import type { SiteSettings } from "../lib/types";
 
 interface StartCaptureMessage {
   type: "START_OFFSCREEN_CAPTURE";
   streamId: string;
   tabId: number;
-  gain: number;
-  limiterEnabled: boolean;
+  settings: SiteSettings;
 }
 interface StopCaptureMessage {
   type: "STOP_OFFSCREEN_CAPTURE";
@@ -28,8 +28,14 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
     video: false,
   });
 
-  const booster = new AudioBooster(msg.gain, msg.limiterEnabled);
+  const settings = msg.settings;
+  const booster = new AudioBooster(settings.gain, settings.limiterEnabled, settings.eq);
   await booster.resume();
+  booster.setPan(settings.pan);
+  booster.setMono(settings.mono);
+  if (settings.noiseGateEnabled) {
+    await booster.setNoiseGateEnabled(true, settings.noiseGateThreshold);
+  }
 
   const audioEl = new Audio();
   audioEl.srcObject = stream;
