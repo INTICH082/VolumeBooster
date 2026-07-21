@@ -1,11 +1,22 @@
 import { DEFAULT_EQ, MAX_GAIN, MIN_GAIN, type EqSettings } from "./types";
 
-function buildSoftClipCurve(amount = 6): Float32Array<ArrayBuffer> {
-  const sampleCount = 2048;
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function buildSoftClipCurve(threshold = 0.8): Float32Array<ArrayBuffer> {
+  const sampleCount = 4096;
   const curve = new Float32Array(new ArrayBuffer(sampleCount * Float32Array.BYTES_PER_ELEMENT));
   for (let i = 0; i < sampleCount; i++) {
     const x = (i * 2) / sampleCount - 1;
-    curve[i] = Math.tanh(amount * x) / Math.tanh(amount);
+    const ax = Math.abs(x);
+    if (ax <= threshold) {
+      curve[i] = x;
+    } else {
+      const sign = Math.sign(x);
+      const over = (ax - threshold) / (1 - threshold);
+      curve[i] = sign * (threshold + (1 - threshold) * Math.tanh(over));
+    }
   }
   return curve;
 }
@@ -34,9 +45,11 @@ export class AudioBooster {
   private readonly analyser: AnalyserNode;
   private readonly monoMerger: ChannelMergerNode;
   private readonly monoSplitter: ChannelSplitterNode;
+  private readonly outputGain: GainNode;
   private monoEnabled = false;
   private limiterEnabled: boolean;
   private meterBuffer: Float32Array<ArrayBuffer>;
+  private rewireToken = 0;
 
   constructor(initialGain: number, limiterEnabled = true, initialEq: EqSettings = DEFAULT_EQ) {
     this.ctx = new AudioContext();
@@ -64,15 +77,15 @@ export class AudioBooster {
     this.gainNode.gain.value = clampGain(initialGain);
 
     this.shaper = this.ctx.createWaveShaper();
-    this.shaper.curve = buildSoftClipCurve(4);
+    this.shaper.curve = buildSoftClipCurve(0.8);
     this.shaper.oversample = "4x";
 
     this.compressor = this.ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -8;
-    this.compressor.knee.value = 18;
-    this.compressor.ratio.value = 14;
-    this.compressor.attack.value = 0.002;
-    this.compressor.release.value = 0.15;
+    this.compressor.threshold.value = -4;
+    this.compressor.knee.value = 6;
+    this.compressor.ratio.value = 6;
+    this.compressor.attack.value = 0.01;
+    this.compressor.release.value = 0.25;
 
     this.bypassGain = this.ctx.createGain();
     this.bypassGain.gain.value = 1;
@@ -84,6 +97,10 @@ export class AudioBooster {
 
     this.monoSplitter = this.ctx.createChannelSplitter(2);
     this.monoMerger = this.ctx.createChannelMerger(2);
+
+    this.outputGain = this.ctx.createGain();
+    this.outputGain.gain.value = 1;
+    this.outputGain.connect(this.ctx.destination);
 
     this.eqLow.connect(this.eqMid);
     this.eqMid.connect(this.eqHigh);
@@ -126,22 +143,42 @@ export class AudioBooster {
       this.monoSplitter.connect(this.monoMerger, 0, 1);
       this.monoSplitter.connect(this.monoMerger, 1, 0);
       this.monoSplitter.connect(this.monoMerger, 1, 1);
-      this.monoMerger.connect(this.ctx.destination);
+      this.monoMerger.connect(this.outputGain);
     } else {
-      this.analyser.connect(this.ctx.destination);
+      this.analyser.connect(this.outputGain);
     }
+  }
+
+  private async rewireChainWithFade(): Promise<void> {
+    const token = ++this.rewireToken;
+    const fadeSeconds = 0.012;
+
+    const now = this.ctx.currentTime;
+    this.outputGain.gain.cancelScheduledValues(now);
+    this.outputGain.gain.setValueAtTime(this.outputGain.gain.value, now);
+    this.outputGain.gain.linearRampToValueAtTime(0, now + fadeSeconds);
+
+    await sleep(fadeSeconds * 1000 + 6);
+    if (token !== this.rewireToken) return;
+
+    this.rewireChain();
+
+    const resumeAt = this.ctx.currentTime;
+    this.outputGain.gain.cancelScheduledValues(resumeAt);
+    this.outputGain.gain.setValueAtTime(0, resumeAt);
+    this.outputGain.gain.linearRampToValueAtTime(1, resumeAt + fadeSeconds);
   }
 
   setLimiterEnabled(enabled: boolean): void {
     if (this.limiterEnabled === enabled) return;
     this.limiterEnabled = enabled;
-    this.rewireChain();
+    void this.rewireChainWithFade();
   }
 
   setMono(enabled: boolean): void {
     if (this.monoEnabled === enabled) return;
     this.monoEnabled = enabled;
-    this.rewireChain();
+    void this.rewireChainWithFade();
   }
 
   setPan(value: number): void {
@@ -157,6 +194,11 @@ export class AudioBooster {
   }
 
   async setNoiseGateEnabled(enabled: boolean, threshold: number): Promise<void> {
+    if (this.noiseGateEnabled === enabled) {
+      if (enabled) this.setNoiseGateThreshold(threshold);
+      return;
+    }
+
     if (enabled && !this.noiseGateNode) {
       await this.loadNoiseGateModule();
       this.noiseGateNode = new AudioWorkletNode(this.ctx, "noise-gate-processor", {
@@ -166,8 +208,9 @@ export class AudioBooster {
       });
       this.setNoiseGateThreshold(threshold);
     }
+
     this.noiseGateEnabled = enabled;
-    this.rewireChain();
+    await this.rewireChainWithFade();
   }
 
   setNoiseGateThreshold(threshold: number): void {
@@ -191,7 +234,7 @@ export class AudioBooster {
       this.attached.add(el);
       return true;
     } catch (err) {
-      console.warn("[VolumeBooster] Не удалось подключить элемент через Web Audio:", err);
+      console.warn("[SoundEnhancer] Не удалось подключить элемент через Web Audio:", err);
       return false;
     }
   }
@@ -238,6 +281,7 @@ export class AudioBooster {
     this.analyser.disconnect();
     this.monoSplitter.disconnect();
     this.monoMerger.disconnect();
+    this.outputGain.disconnect();
     void this.ctx.close();
   }
 }

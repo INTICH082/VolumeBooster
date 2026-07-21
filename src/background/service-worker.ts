@@ -39,7 +39,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
 
     tabsNeedingCapture.add(tabId);
   } catch (err) {
-    console.warn("[VolumeBooster] Резервный захват вкладки не удался:", err);
+    console.warn("[SoundEnhancer] Резервный захват вкладки не удался:", err);
   } finally {
     captureInFlight.delete(tabId);
   }
@@ -78,7 +78,7 @@ async function updateBadge(tabId: number, gain: number, enabled: boolean): Promi
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "reset-gain",
-    title: "Volume Booster: сбросить эту вкладку на 100%",
+    title: "Sound Enhancer: сбросить эту вкладку на 100%",
     contexts: ["action"],
   });
 });
@@ -136,4 +136,4 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
   return true;
 });
 
-export { };
+export {};

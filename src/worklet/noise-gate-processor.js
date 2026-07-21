@@ -12,6 +12,7 @@ class NoiseGateProcessor extends AudioWorkletProcessor {
     this.gateGain = 1;
     this.attackCoeff = Math.exp(-1 / (sampleRate * 0.003));
     this.releaseCoeff = Math.exp(-1 / (sampleRate * 0.12));
+    this.gateSmoothCoeff = Math.exp(-1 / (sampleRate * 0.015));
   }
 
   process(inputs, outputs, parameters) {
@@ -36,7 +37,7 @@ class NoiseGateProcessor extends AudioWorkletProcessor {
       this.envelope = coeff * this.envelope + (1 - coeff) * rms;
 
       const targetGain = this.envelope < thresholdVal ? floorVal : 1;
-      this.gateGain += (targetGain - this.gateGain) * 0.05;
+      this.gateGain = this.gateSmoothCoeff * this.gateGain + (1 - this.gateSmoothCoeff) * targetGain;
 
       for (let ch = 0; ch < channelCount; ch++) {
         output[ch][i] = input[ch][i] * this.gateGain;

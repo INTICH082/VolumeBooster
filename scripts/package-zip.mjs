@@ -6,6 +6,6 @@ const root = path.resolve(import.meta.dirname, "..");
 const releaseDir = path.join(root, "release");
 if (!existsSync(releaseDir)) mkdirSync(releaseDir);
 
-const zipPath = path.join(releaseDir, "volume-booster.zip");
+const zipPath = path.join(releaseDir, "sound-enhancer.zip");
 execSync(`cd dist && zip -r -X "${zipPath}" . -x ".*"`, { stdio: "inherit" });
 console.log(`Упаковано: ${zipPath}`);

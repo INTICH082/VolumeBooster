@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="dark" />
-    <title>Volume Booster</title>
+    <title>Sound Enhancer</title>
     <link rel="stylesheet" href="./popup.css" />
   </head>
   <body>
@@ -11,7 +11,7 @@
       <header class="panel__header">
         <div class="brand">
           <span class="brand__mark" aria-hidden="true"></span>
-          <span class="brand__name">Volume&nbsp;Booster</span>
+          <span class="brand__name">Sound&nbsp;Enhancer</span>
         </div>
         <label class="power-switch" title="Включить/выключить для этого сайта">
           <input type="checkbox" id="enabled-toggle" checked />
@@ -33,34 +33,55 @@
           <span class="gain-readout__value" id="gain-percent">100%</span>
           <span class="gain-readout__db" id="gain-db">0.0 dB</span>
         </div>
-        <input
-          type="range"
-          id="gain-slider"
-          min="0"
-          max="5"
-          step="0.05"
-          value="1"
-          aria-label="Уровень усиления"
-        />
+        <input type="range" id="gain-slider" min="0" max="5" step="0.05" value="1" aria-label="Уровень усиления" />
         <div class="gain-control__ticks">
-          <span>0%</span>
-          <span>100%</span>
-          <span>250%</span>
-          <span>500%</span>
+          <span>0%</span><span>100%</span><span>250%</span><span>500%</span>
         </div>
       </section>
 
-      <section class="presets" aria-label="Быстрые пресеты">
-        <button type="button" class="preset" data-gain="1">100%</button>
-        <button type="button" class="preset" data-gain="1.5">150%</button>
-        <button type="button" class="preset" data-gain="2">200%</button>
-        <button type="button" class="preset" data-gain="3">300%</button>
+      <section class="section-block" aria-label="Эквалайзер">
+        <h2 class="section-title">Эквалайзер</h2>
+        <div class="eq-row">
+          <span class="eq-row__label">Бас</span>
+          <input type="range" class="eq-slider" id="eq-bass" min="-15" max="15" step="1" value="0" />
+          <output class="eq-row__value" id="eq-bass-value">0</output>
+        </div>
+        <div class="eq-row">
+          <span class="eq-row__label">Середина</span>
+          <input type="range" class="eq-slider" id="eq-mid" min="-15" max="15" step="1" value="0" />
+          <output class="eq-row__value" id="eq-mid-value">0</output>
+        </div>
+        <div class="eq-row">
+          <span class="eq-row__label">Верх</span>
+          <input type="range" class="eq-slider" id="eq-treble" min="-15" max="15" step="1" value="0" />
+          <output class="eq-row__value" id="eq-treble-value">0</output>
+        </div>
+      </section>
+
+      <section class="presets" aria-label="Пресеты">
+        <button type="button" class="preset" data-preset="normal">Обычный</button>
+        <button type="button" class="preset" data-preset="music">Музыка</button>
+        <button type="button" class="preset" data-preset="voice">Подкаст</button>
+        <button type="button" class="preset" data-preset="movie">Кино</button>
+        <button type="button" class="preset" data-preset="bass">Бас+</button>
       </section>
 
       <section class="options">
         <label class="option-row">
           <span>Лимитер (защита от искажений)</span>
           <input type="checkbox" id="limiter-toggle" checked />
+        </label>
+        <label class="option-row">
+          <span>Шумоподавитель</span>
+          <input type="checkbox" id="noise-gate-toggle" />
+        </label>
+        <div class="sub-row" id="noise-gate-row" hidden>
+          <span class="sub-row__label">Чувствительность</span>
+          <input type="range" id="noise-gate-threshold" min="0.005" max="0.08" step="0.005" value="0.02" />
+        </div>
+        <label class="option-row">
+          <span>Моно (свести в один канал)</span>
+          <input type="checkbox" id="mono-toggle" />
         </label>
         <p class="clip-warning" id="clip-warning" role="status" hidden>
           ⚠ Уровень зашкаливает — включите лимитер или снизьте усиление

@@ -1,7 +1,7 @@
 {
-  "name": "volume-booster",
+  "name": "sound-enhancer",
   "version": "1.0.0",
-  "description": "Увеличение максимальной громкости на различных сайтах",
+  "description": "Усиление громкости, эквалайзер, шумоподавитель и звуковые пресеты для вкладок браузера.",
   "private": true,
   "type": "module",
   "scripts": {
