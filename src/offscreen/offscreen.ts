@@ -11,9 +11,23 @@ interface StopCaptureMessage {
   type: "STOP_OFFSCREEN_CAPTURE";
   tabId: number;
 }
-type OffscreenMessage = StartCaptureMessage | StopCaptureMessage;
+interface UpdateCaptureSettingsMessage {
+  type: "UPDATE_CAPTURE_SETTINGS";
+  tabId: number;
+  settings: SiteSettings;
+}
+type OffscreenMessage = StartCaptureMessage | StopCaptureMessage | UpdateCaptureSettingsMessage;
 
 const activeCaptures = new Map<number, { stream: MediaStream; booster: AudioBooster; audioEl: HTMLAudioElement }>();
+
+function applySettings(booster: AudioBooster, settings: SiteSettings): void {
+  booster.setGain(settings.gain);
+  booster.setEq(settings.eq);
+  booster.setLimiterEnabled(settings.limiterEnabled);
+  booster.setMono(settings.mono);
+  booster.setPan(settings.pan);
+  void booster.setNoiseGateEnabled(settings.noiseGateEnabled, settings.noiseGateThreshold);
+}
 
 async function startCapture(msg: StartCaptureMessage): Promise<void> {
   stopCapture(msg.tabId);
@@ -28,14 +42,9 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
     video: false,
   });
 
-  const settings = msg.settings;
-  const booster = new AudioBooster(settings.gain, settings.limiterEnabled, settings.eq);
+  const booster = new AudioBooster(msg.settings.gain, msg.settings.limiterEnabled, msg.settings.eq);
   await booster.resume();
-  booster.setPan(settings.pan);
-  booster.setMono(settings.mono);
-  if (settings.noiseGateEnabled) {
-    await booster.setNoiseGateEnabled(true, settings.noiseGateThreshold);
-  }
+  applySettings(booster, msg.settings);
 
   const audioEl = new Audio();
   audioEl.srcObject = stream;
@@ -60,5 +69,8 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage) => {
     void startCapture(message);
   } else if (message.type === "STOP_OFFSCREEN_CAPTURE") {
     stopCapture(message.tabId);
+  } else if (message.type === "UPDATE_CAPTURE_SETTINGS") {
+    const existing = activeCaptures.get(message.tabId);
+    if (existing) applySettings(existing.booster, message.settings);
   }
 });

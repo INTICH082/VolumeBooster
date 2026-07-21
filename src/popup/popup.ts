@@ -11,6 +11,7 @@ const els = {
   noiseGateThreshold: document.getElementById("noise-gate-threshold") as HTMLInputElement,
   monoToggle: document.getElementById("mono-toggle") as HTMLInputElement,
   originLabel: document.getElementById("origin-label") as HTMLElement,
+  captureNote: document.getElementById("capture-note") as HTMLElement,
   gainSlider: document.getElementById("gain-slider") as HTMLInputElement,
   gainPercent: document.getElementById("gain-percent") as HTMLElement,
   gainDb: document.getElementById("gain-db") as HTMLElement,
@@ -94,18 +95,30 @@ function updateActivePresetHighlight(settings: SiteSettings): void {
   }
 }
 
+async function syncSettings(settings: SiteSettings): Promise<void> {
+  if (activeTabId === null) return;
+  try {
+    await chrome.runtime.sendMessage({
+      type: "APPLY_SETTINGS_TO_TAB",
+      tabId: activeTabId,
+      origin,
+      settings,
+    } satisfies ExtensionMessage);
+  } catch {}
+}
+
 async function sendToActiveTab(message: ExtensionMessage): Promise<void> {
   if (activeTabId === null) return;
   try {
     await chrome.tabs.sendMessage(activeTabId, message);
-  } catch { }
+  } catch {}
 }
 
 async function applyGain(gain: number): Promise<void> {
   updateGainReadout(gain);
   const updated = await setSiteSettings(origin, { gain });
   updateActivePresetHighlight(updated);
-  await sendToActiveTab({ type: "SET_GAIN", origin, gain });
+  await syncSettings(updated);
 }
 
 async function applyEq(): Promise<void> {
@@ -117,7 +130,7 @@ async function applyEq(): Promise<void> {
   updateEqReadout(eq);
   const updated = await setSiteSettings(origin, { eq });
   updateActivePresetHighlight(updated);
-  await sendToActiveTab({ type: "SET_EQ", origin, eq });
+  await syncSettings(updated);
 }
 
 async function applyPreset(presetId: string): Promise<void> {
@@ -138,7 +151,28 @@ async function applyPreset(presetId: string): Promise<void> {
   els.noiseGateThreshold.value = String(updated.noiseGateThreshold);
   updateActivePresetHighlight(updated);
 
-  await sendToActiveTab({ type: "APPLY_SETTINGS", origin, settings: updated });
+  await syncSettings(updated);
+}
+
+async function checkDeepCaptureStatus(): Promise<void> {
+  if (activeTabId === null) return;
+  try {
+    const response = await chrome.tabs.sendMessage(activeTabId, {
+      type: "GET_STATE",
+      origin,
+    } satisfies ExtensionMessage) as ExtensionMessage | undefined;
+
+    if (response?.type === "STATE_RESPONSE") {
+      els.captureNote.hidden = !response.usingDeepCapture;
+      if (response.usingDeepCapture) {
+        await chrome.runtime.sendMessage({
+          type: "REQUEST_TAB_CAPTURE",
+          tabId: activeTabId,
+          origin,
+        } satisfies ExtensionMessage);
+      }
+    }
+  } catch {}
 }
 
 async function init(): Promise<void> {
@@ -174,6 +208,8 @@ async function init(): Promise<void> {
   updateActivePresetHighlight(settings);
   setControlsDisabled(!settings.enabled);
 
+  void checkDeepCaptureStatus();
+
   els.gainSlider.addEventListener("input", () => {
     void applyGain(Number(els.gainSlider.value));
   });
@@ -195,32 +231,35 @@ async function init(): Promise<void> {
     setControlsDisabled(!enabled);
     await setSiteSettings(origin, { enabled });
     await sendToActiveTab({ type: "SET_ENABLED", origin, enabled });
+    if (!enabled && activeTabId !== null) {
+      await chrome.runtime.sendMessage({ type: "STOP_TAB_CAPTURE", tabId: activeTabId } satisfies ExtensionMessage);
+    }
   });
 
   els.limiterToggle.addEventListener("change", async () => {
     const limiterEnabled = els.limiterToggle.checked;
-    await setSiteSettings(origin, { limiterEnabled });
-    await sendToActiveTab({ type: "SET_LIMITER", origin, limiterEnabled });
+    const updated = await setSiteSettings(origin, { limiterEnabled });
+    await syncSettings(updated);
   });
 
   els.noiseGateToggle.addEventListener("change", async () => {
     const enabled = els.noiseGateToggle.checked;
     els.noiseGateRow.hidden = !enabled;
     const threshold = Number(els.noiseGateThreshold.value);
-    await setSiteSettings(origin, { noiseGateEnabled: enabled, noiseGateThreshold: threshold });
-    await sendToActiveTab({ type: "SET_NOISE_GATE", origin, enabled, threshold });
+    const updated = await setSiteSettings(origin, { noiseGateEnabled: enabled, noiseGateThreshold: threshold });
+    await syncSettings(updated);
   });
 
   els.noiseGateThreshold.addEventListener("input", async () => {
     const threshold = Number(els.noiseGateThreshold.value);
-    await setSiteSettings(origin, { noiseGateThreshold: threshold });
-    await sendToActiveTab({ type: "SET_NOISE_GATE", origin, enabled: els.noiseGateToggle.checked, threshold });
+    const updated = await setSiteSettings(origin, { noiseGateThreshold: threshold });
+    await syncSettings(updated);
   });
 
   els.monoToggle.addEventListener("change", async () => {
     const mono = els.monoToggle.checked;
-    await setSiteSettings(origin, { mono });
-    await sendToActiveTab({ type: "SET_MONO", origin, mono });
+    const updated = await setSiteSettings(origin, { mono });
+    await syncSettings(updated);
   });
 
   els.optionsLink.addEventListener("click", () => {

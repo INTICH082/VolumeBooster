@@ -1,14 +1,37 @@
-import { originFromUrl, type ExtensionMessage } from "../lib/types";
+import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 import { getGlobalSettings, getSiteSettings } from "../lib/storage";
 
 const OFFSCREEN_PATH = "offscreen/offscreen.html";
+const CAPTURES_KEY = "activeCaptures";
 let offscreenReady: Promise<void> | null = null;
 
-const tabsNeedingCapture = new Set<number>();
 const captureInFlight = new Set<number>();
 
+async function getActiveCaptures(): Promise<Record<number, string>> {
+  const result = await chrome.storage.session.get(CAPTURES_KEY);
+  return (result[CAPTURES_KEY] as Record<number, string> | undefined) ?? {};
+}
+
+async function isCaptureActive(tabId: number): Promise<boolean> {
+  const captures = await getActiveCaptures();
+  return tabId in captures;
+}
+
+async function markCaptureActive(tabId: number, origin: string): Promise<void> {
+  const captures = await getActiveCaptures();
+  captures[tabId] = origin;
+  await chrome.storage.session.set({ [CAPTURES_KEY]: captures });
+}
+
+async function markCaptureInactive(tabId: number): Promise<void> {
+  const captures = await getActiveCaptures();
+  if (!(tabId in captures)) return;
+  delete captures[tabId];
+  await chrome.storage.session.set({ [CAPTURES_KEY]: captures });
+}
+
 async function startTabCaptureFallback(tabId: number, origin: string): Promise<void> {
-  if (captureInFlight.has(tabId)) return;
+  if (captureInFlight.has(tabId) || (await isCaptureActive(tabId))) return;
   captureInFlight.add(tabId);
 
   try {
@@ -37,12 +60,18 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
       settings: siteSettings,
     });
 
-    tabsNeedingCapture.add(tabId);
+    await markCaptureActive(tabId, origin);
   } catch (err) {
     console.warn("[SoundEnhancer] Резервный захват вкладки не удался:", err);
   } finally {
     captureInFlight.delete(tabId);
   }
+}
+
+async function stopTabCaptureFallback(tabId: number): Promise<void> {
+  if (!(await isCaptureActive(tabId))) return;
+  await markCaptureInactive(tabId);
+  chrome.runtime.sendMessage({ type: "STOP_OFFSCREEN_CAPTURE", tabId }).catch(() => {});
 }
 
 async function ensureOffscreenDocument(): Promise<void> {
@@ -58,7 +87,7 @@ async function ensureOffscreenDocument(): Promise<void> {
       url: OFFSCREEN_PATH,
       reasons: [chrome.offscreen.Reason.USER_MEDIA],
       justification:
-        "Усиливает громкость звука вкладки выше 100% для медиа, которое нельзя обработать напрямую через Web Audio (кросс-доменные iframe).",
+        "Усиливает громкость звука вкладки выше 100% для медиа, которое нельзя обработать напрямую через Web Audio (кросс-доменные iframe, сайты со своей аудио-обработкой вроде YouTube).",
     });
   })();
 
@@ -75,6 +104,14 @@ async function updateBadge(tabId: number, gain: number, enabled: boolean): Promi
   await chrome.action.setBadgeBackgroundColor({ tabId, color: "#C97A3D" });
 }
 
+async function applySettingsToTab(tabId: number, origin: string, settings: SiteSettings): Promise<void> {
+  await chrome.tabs.sendMessage(tabId, { type: "APPLY_SETTINGS", origin, settings } satisfies ExtensionMessage).catch(() => {});
+  if (await isCaptureActive(tabId)) {
+    chrome.runtime.sendMessage({ type: "UPDATE_CAPTURE_SETTINGS", tabId, settings }).catch(() => {});
+  }
+  await updateBadge(tabId, settings.gain, settings.enabled);
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "reset-gain",
@@ -86,7 +123,8 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "reset-gain" || !tab?.id || !tab.url) return;
   const origin = originFromUrl(tab.url);
-  await chrome.tabs.sendMessage(tab.id, { type: "SET_GAIN", origin, gain: 1 } satisfies ExtensionMessage);
+  const settings = await getSiteSettings(origin);
+  await applySettingsToTab(tab.id, origin, { ...settings, gain: 1 });
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
@@ -99,8 +137,22 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (command === "increase-gain") nextGain = Math.min(5, settings.gain + 0.25);
   if (command === "decrease-gain") nextGain = Math.max(0, settings.gain - 0.25);
 
-  await chrome.tabs.sendMessage(tab.id, { type: "SET_GAIN", origin, gain: nextGain } satisfies ExtensionMessage);
-  await updateBadge(tab.id, nextGain, settings.enabled);
+  await applySettingsToTab(tab.id, origin, { ...settings, gain: nextGain });
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void stopTabCaptureFallback(tabId);
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== "loading" || !changeInfo.url) return;
+  void (async () => {
+    const captures = await getActiveCaptures();
+    const capturedOrigin = captures[tabId];
+    if (capturedOrigin && originFromUrl(changeInfo.url as string) !== capturedOrigin) {
+      await stopTabCaptureFallback(tabId);
+    }
+  })();
 });
 
 chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string }, sender, sendResponse) => {
@@ -124,8 +176,11 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
         break;
       }
       case "STOP_TAB_CAPTURE": {
-        chrome.runtime.sendMessage({ type: "STOP_OFFSCREEN_CAPTURE", tabId: message.tabId });
-        tabsNeedingCapture.delete(message.tabId);
+        await stopTabCaptureFallback(message.tabId);
+        break;
+      }
+      case "APPLY_SETTINGS_TO_TAB": {
+        await applySettingsToTab(message.tabId, message.origin, message.settings);
         break;
       }
       default:

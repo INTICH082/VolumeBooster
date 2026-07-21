@@ -26,7 +26,11 @@ export async function getSiteSettings(origin: string): Promise<SiteSettings> {
   const key = SITE_PREFIX + origin;
   const result = await pickStorage().get(key);
   const stored = result[key] as Partial<SiteSettings> | undefined;
-  return { ...DEFAULT_SITE_SETTINGS, ...stored };
+  return {
+    ...DEFAULT_SITE_SETTINGS,
+    ...stored,
+    eq: { ...DEFAULT_SITE_SETTINGS.eq, ...stored?.eq },
+  };
 }
 
 export async function setSiteSettings(origin: string, settings: Partial<SiteSettings>): Promise<SiteSettings> {
@@ -54,7 +58,11 @@ export async function removeSiteSettings(origin: string): Promise<void> {
 export async function getGlobalSettings(): Promise<GlobalSettings> {
   const result = await pickStorage().get(GLOBAL_KEY);
   const stored = result[GLOBAL_KEY] as Partial<GlobalSettings> | undefined;
-  return { ...DEFAULT_GLOBAL_SETTINGS, ...stored };
+  return {
+    ...DEFAULT_GLOBAL_SETTINGS,
+    ...stored,
+    defaultEq: { ...DEFAULT_GLOBAL_SETTINGS.defaultEq, ...stored?.defaultEq },
+  };
 }
 
 export async function setGlobalSettings(settings: Partial<GlobalSettings>): Promise<GlobalSettings> {

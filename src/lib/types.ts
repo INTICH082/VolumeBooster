@@ -115,8 +115,10 @@ export type ExtensionMessage =
   | { type: "SET_MONO"; origin: string; mono: boolean }
   | { type: "SET_PAN"; origin: string; pan: number }
   | { type: "APPLY_SETTINGS"; origin: string; settings: SiteSettings }
+  | { type: "APPLY_SETTINGS_TO_TAB"; tabId: number; origin: string; settings: SiteSettings }
+  | { type: "UPDATE_CAPTURE_SETTINGS"; tabId: number; settings: SiteSettings }
   | { type: "GET_STATE"; origin: string }
-  | { type: "STATE_RESPONSE"; origin: string; settings: SiteSettings; meterSupported: boolean }
+  | { type: "STATE_RESPONSE"; origin: string; settings: SiteSettings; meterSupported: boolean; usingDeepCapture: boolean }
   | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean }
   | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string }
   | { type: "STOP_TAB_CAPTURE"; tabId: number }

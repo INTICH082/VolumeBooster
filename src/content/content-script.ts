@@ -7,7 +7,8 @@ const origin = originFromUrl(location.href);
 let booster: AudioBooster | null = null;
 let meterInterval: number | undefined;
 let currentEnabled = true;
-let attachFailures = 0;
+let hintSent = false;
+let usingDeepCapture = false;
 
 function findMediaElements(): HTMLMediaElement[] {
   return Array.from(document.querySelectorAll("audio, video"));
@@ -34,6 +35,7 @@ async function attachAll(settings: SiteSettings): Promise<void> {
   armGestureResume(instance);
 
   let attachedCount = 0;
+  let attachFailures = 0;
   for (const el of elements) {
     const ok = instance.attach(el);
     if (ok) attachedCount++;
@@ -41,15 +43,19 @@ async function attachAll(settings: SiteSettings): Promise<void> {
   }
 
   if (attachedCount > 0) {
+    usingDeepCapture = false;
     chrome.runtime.sendMessage<ExtensionMessage>({
       type: "CONTENT_ATTACHED",
       origin,
       elementCount: attachedCount,
-    }).catch(() => { });
+    }).catch(() => {});
   }
 
-  if (attachFailures > 0 && attachedCount === 0 && elements.length > 0) {
-    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin }).catch(() => { });
+  const cannotAttachAnything = attachFailures > 0 && attachedCount === 0 && elements.length > 0;
+  if (cannotAttachAnything && !hintSent) {
+    hintSent = true;
+    usingDeepCapture = true;
+    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin }).catch(() => {});
   }
 }
 
@@ -79,7 +85,7 @@ function startMeterReporting(): void {
       peak: reading.peak,
       rms: reading.rms,
       clipping: reading.clipping,
-    }).catch(() => { });
+    }).catch(() => {});
   }, 200);
 }
 
@@ -88,6 +94,17 @@ function stopMeterReporting(): void {
     window.clearInterval(meterInterval);
     meterInterval = undefined;
   }
+}
+
+let mutationDebounceTimer: number | undefined;
+
+function scheduleAttachOnMutation(): void {
+  if (!currentEnabled) return;
+  if (mutationDebounceTimer !== undefined) return;
+  mutationDebounceTimer = window.setTimeout(() => {
+    mutationDebounceTimer = undefined;
+    void getSiteSettings(origin).then((s) => attachAll(s));
+  }, 400);
 }
 
 async function init(): Promise<void> {
@@ -99,10 +116,7 @@ async function init(): Promise<void> {
     startMeterReporting();
   }
 
-  const observer = new MutationObserver(() => {
-    if (!currentEnabled) return;
-    void getSiteSettings(origin).then((s) => attachAll(s));
-  });
+  const observer = new MutationObserver(scheduleAttachOnMutation);
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
   document.addEventListener(
@@ -181,7 +195,8 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
           type: "STATE_RESPONSE",
           origin,
           settings,
-          meterSupported: true,
+          meterSupported: !usingDeepCapture,
+          usingDeepCapture,
         } satisfies ExtensionMessage);
       });
       return true;
