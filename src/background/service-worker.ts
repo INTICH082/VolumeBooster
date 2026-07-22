@@ -183,6 +183,16 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
         await applySettingsToTab(message.tabId, message.origin, message.settings);
         break;
       }
+      case "GET_TAB_ORIGIN": {
+        const tabUrl = sender.tab?.url ?? sender.url ?? "";
+        sendResponse({ type: "TAB_ORIGIN_RESPONSE", origin: originFromUrl(tabUrl) } satisfies ExtensionMessage);
+        return;
+      }
+      case "IS_CAPTURE_ACTIVE": {
+        const active = await isCaptureActive(message.tabId);
+        sendResponse({ type: "CAPTURE_ACTIVE_RESPONSE", active } satisfies ExtensionMessage);
+        return;
+      }
       default:
         break;
     }

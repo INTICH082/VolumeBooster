@@ -81,6 +81,22 @@ body {
   padding: 6px 8px;
 }
 
+.force-capture-btn {
+  background: none;
+  border: 1px dashed var(--line);
+  color: var(--text-dim);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 10.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.force-capture-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .power-switch input {
   position: absolute;
   opacity: 0;

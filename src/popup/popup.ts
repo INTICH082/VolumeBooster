@@ -12,6 +12,7 @@ const els = {
   monoToggle: document.getElementById("mono-toggle") as HTMLInputElement,
   originLabel: document.getElementById("origin-label") as HTMLElement,
   captureNote: document.getElementById("capture-note") as HTMLElement,
+  forceCaptureBtn: document.getElementById("force-capture-btn") as HTMLButtonElement,
   gainSlider: document.getElementById("gain-slider") as HTMLInputElement,
   gainPercent: document.getElementById("gain-percent") as HTMLElement,
   gainDb: document.getElementById("gain-db") as HTMLElement,
@@ -156,6 +157,8 @@ async function applyPreset(presetId: string): Promise<void> {
 
 async function checkDeepCaptureStatus(): Promise<void> {
   if (activeTabId === null) return;
+  els.forceCaptureBtn.hidden = false;
+
   try {
     const response = await chrome.tabs.sendMessage(activeTabId, {
       type: "GET_STATE",
@@ -165,14 +168,41 @@ async function checkDeepCaptureStatus(): Promise<void> {
     if (response?.type === "STATE_RESPONSE") {
       els.captureNote.hidden = !response.usingDeepCapture;
       if (response.usingDeepCapture) {
-        await chrome.runtime.sendMessage({
-          type: "REQUEST_TAB_CAPTURE",
-          tabId: activeTabId,
-          origin,
-        } satisfies ExtensionMessage);
+        await requestDeepCapture();
       }
     }
   } catch {}
+
+  await refreshCaptureActiveLabel();
+}
+
+async function refreshCaptureActiveLabel(): Promise<void> {
+  if (activeTabId === null) return;
+  try {
+    const result = (await chrome.runtime.sendMessage({
+      type: "IS_CAPTURE_ACTIVE",
+      tabId: activeTabId,
+    } satisfies ExtensionMessage)) as ExtensionMessage | undefined;
+    if (result?.type === "CAPTURE_ACTIVE_RESPONSE") {
+      els.forceCaptureBtn.textContent = result.active
+        ? "Резервный захват активен"
+        : "Звук не меняется? Включить резервный захват вручную";
+      els.forceCaptureBtn.disabled = result.active;
+      if (result.active) els.captureNote.hidden = false;
+    }
+  } catch {}
+}
+
+async function requestDeepCapture(): Promise<void> {
+  if (activeTabId === null) return;
+  try {
+    await chrome.runtime.sendMessage({
+      type: "REQUEST_TAB_CAPTURE",
+      tabId: activeTabId,
+      origin,
+    } satisfies ExtensionMessage);
+  } catch {}
+  await refreshCaptureActiveLabel();
 }
 
 async function init(): Promise<void> {
@@ -266,6 +296,10 @@ async function init(): Promise<void> {
     chrome.runtime.openOptionsPage();
   });
 
+  els.forceCaptureBtn.addEventListener("click", () => {
+    void requestDeepCapture();
+  });
+
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === "METER_UPDATE" && message.origin === origin) {
       renderMeter(message.rms, message.clipping);
@@ -288,6 +322,7 @@ function setControlsDisabled(disabled: boolean): void {
 function disableControls(): void {
   setControlsDisabled(true);
   els.enabledToggle.disabled = true;
+  els.forceCaptureBtn.hidden = true;
 }
 
 void init();

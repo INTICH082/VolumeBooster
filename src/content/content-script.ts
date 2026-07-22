@@ -2,13 +2,24 @@ import { AudioBooster } from "../lib/audio-booster";
 import { getSiteSettings } from "../lib/storage";
 import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 
-const origin = originFromUrl(location.href);
+let tabOrigin = originFromUrl(location.href);
 
 let booster: AudioBooster | null = null;
 let meterInterval: number | undefined;
 let currentEnabled = true;
 let hintSent = false;
 let usingDeepCapture = false;
+
+async function resolveTabOrigin(): Promise<void> {
+  try {
+    const response = (await chrome.runtime.sendMessage({ type: "GET_TAB_ORIGIN" } satisfies ExtensionMessage)) as
+      | ExtensionMessage
+      | undefined;
+    if (response?.type === "TAB_ORIGIN_RESPONSE" && response.origin) {
+      tabOrigin = response.origin;
+    }
+  } catch {}
+}
 
 function findMediaElements(): HTMLMediaElement[] {
   return Array.from(document.querySelectorAll("audio, video"));
@@ -46,16 +57,18 @@ async function attachAll(settings: SiteSettings): Promise<void> {
     usingDeepCapture = false;
     chrome.runtime.sendMessage<ExtensionMessage>({
       type: "CONTENT_ATTACHED",
-      origin,
+      origin: tabOrigin,
       elementCount: attachedCount,
     }).catch(() => {});
   }
 
   const cannotAttachAnything = attachFailures > 0 && attachedCount === 0 && elements.length > 0;
-  if (cannotAttachAnything && !hintSent) {
-    hintSent = true;
+  if (cannotAttachAnything) {
     usingDeepCapture = true;
-    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin }).catch(() => {});
+    if (!hintSent) {
+      hintSent = true;
+      chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
+    }
   }
 }
 
@@ -81,7 +94,7 @@ function startMeterReporting(): void {
     const reading = booster.readMeter();
     chrome.runtime.sendMessage<ExtensionMessage>({
       type: "METER_UPDATE",
-      origin,
+      origin: tabOrigin,
       peak: reading.peak,
       rms: reading.rms,
       clipping: reading.clipping,
@@ -103,12 +116,14 @@ function scheduleAttachOnMutation(): void {
   if (mutationDebounceTimer !== undefined) return;
   mutationDebounceTimer = window.setTimeout(() => {
     mutationDebounceTimer = undefined;
-    void getSiteSettings(origin).then((s) => attachAll(s));
-  }, 400);
+    void getSiteSettings(tabOrigin).then((s) => attachAll(s));
+  }, 250);
 }
 
 async function init(): Promise<void> {
-  const settings = await getSiteSettings(origin);
+  await resolveTabOrigin();
+
+  const settings = await getSiteSettings(tabOrigin);
   currentEnabled = settings.enabled;
 
   if (currentEnabled) {
@@ -123,9 +138,8 @@ async function init(): Promise<void> {
     "play",
     (event) => {
       const el = event.target;
-      if ((el instanceof HTMLMediaElement) && currentEnabled && booster) {
-        booster.attach(el);
-      }
+      if (!(el instanceof HTMLMediaElement) || !currentEnabled) return;
+      void getSiteSettings(tabOrigin).then((s) => attachAll(s));
     },
     { capture: true },
   );
@@ -134,37 +148,37 @@ async function init(): Promise<void> {
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendResponse) => {
   switch (message.type) {
     case "SET_GAIN": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       booster?.setGain(message.gain);
       return false;
     }
     case "SET_LIMITER": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       booster?.setLimiterEnabled(message.limiterEnabled);
       return false;
     }
     case "SET_EQ": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       booster?.setEq(message.eq);
       return false;
     }
     case "SET_NOISE_GATE": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       void booster?.setNoiseGateEnabled(message.enabled, message.threshold);
       return false;
     }
     case "SET_MONO": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       booster?.setMono(message.mono);
       return false;
     }
     case "SET_PAN": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       booster?.setPan(message.pan);
       return false;
     }
     case "APPLY_SETTINGS": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       const s = message.settings;
       booster?.setGain(s.gain);
       booster?.setEq(s.eq);
@@ -175,10 +189,10 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       return false;
     }
     case "SET_ENABLED": {
-      if (message.origin !== origin) return false;
+      if (message.origin !== tabOrigin) return false;
       currentEnabled = message.enabled;
       if (currentEnabled) {
-        void getSiteSettings(origin).then((s) => {
+        void getSiteSettings(tabOrigin).then((s) => {
           void attachAll(s);
           startMeterReporting();
         });
@@ -189,11 +203,11 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       return false;
     }
     case "GET_STATE": {
-      if (message.origin !== origin) return false;
-      void getSiteSettings(origin).then((settings) => {
+      if (message.origin !== tabOrigin) return false;
+      void getSiteSettings(tabOrigin).then((settings) => {
         sendResponse({
           type: "STATE_RESPONSE",
-          origin,
+          origin: tabOrigin,
           settings,
           meterSupported: !usingDeepCapture,
           usingDeepCapture,

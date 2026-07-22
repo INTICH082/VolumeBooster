@@ -123,7 +123,11 @@ export type ExtensionMessage =
   | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string }
   | { type: "STOP_TAB_CAPTURE"; tabId: number }
   | { type: "CONTENT_ATTACHED"; origin: string; elementCount: number }
-  | { type: "REQUEST_TAB_CAPTURE_HINT"; origin: string };
+  | { type: "REQUEST_TAB_CAPTURE_HINT"; origin: string }
+  | { type: "GET_TAB_ORIGIN" }
+  | { type: "TAB_ORIGIN_RESPONSE"; origin: string }
+  | { type: "IS_CAPTURE_ACTIVE"; tabId: number }
+  | { type: "CAPTURE_ACTIVE_RESPONSE"; active: boolean };
 
 export function originFromUrl(url: string): string {
   try {
