@@ -1,66 +1,66 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="dark" />
-    <title>Sound Enhancer — настройки</title>
+    <title data-i18n="optionsPageTitle">Sound Enhancer — Settings</title>
     <link rel="stylesheet" href="./options.css" />
   </head>
   <body>
     <main class="page">
-      <h1>Sound Enhancer</h1>
-      <p class="lede">Настройки по умолчанию и усиление, сохранённое для отдельных сайтов.</p>
+      <h1 data-i18n="optionsHeading">Sound Enhancer</h1>
+      <p class="lede" data-i18n="optionsLede">Default settings and per-site saved boost levels.</p>
 
       <section class="card">
-        <h2>Значения по умолчанию для новых сайтов</h2>
+        <h2 data-i18n="optionsDefaultsCard">Defaults for new sites</h2>
         <label class="row">
-          <span>Усиление по умолчанию</span>
+          <span data-i18n="optionsDefaultGain">Default boost</span>
           <span class="row__control">
             <input type="range" id="default-gain" min="0" max="5" step="0.05" value="1" />
             <output id="default-gain-value">100%</output>
           </span>
         </label>
         <label class="row">
-          <span>Лимитер включён по умолчанию</span>
+          <span data-i18n="optionsDefaultLimiter">Limiter enabled by default</span>
           <input type="checkbox" id="default-limiter" checked />
         </label>
         <label class="row">
-          <span>Использовать захват вкладки (tabCapture) как резервный способ для сайтов с CORS-защитой</span>
+          <span data-i18n="optionsTabCaptureFallback">Use tab capture as a fallback for sites blocked by their own audio processing</span>
           <input type="checkbox" id="tabcapture-fallback" checked />
         </label>
         <label class="row">
-          <span>Бас по умолчанию</span>
+          <span data-i18n="optionsDefaultBass">Default bass</span>
           <span class="row__control">
             <input type="range" id="default-bass" min="-15" max="15" step="1" value="0" />
-            <output id="default-bass-value">0 дБ</output>
+            <output id="default-bass-value">0 dB</output>
           </span>
         </label>
         <label class="row">
-          <span>Середина по умолчанию</span>
+          <span data-i18n="optionsDefaultMid">Default mid</span>
           <span class="row__control">
             <input type="range" id="default-mid" min="-15" max="15" step="1" value="0" />
-            <output id="default-mid-value">0 дБ</output>
+            <output id="default-mid-value">0 dB</output>
           </span>
         </label>
         <label class="row">
-          <span>Верх по умолчанию</span>
+          <span data-i18n="optionsDefaultTreble">Default treble</span>
           <span class="row__control">
             <input type="range" id="default-treble" min="-15" max="15" step="1" value="0" />
-            <output id="default-treble-value">0 дБ</output>
+            <output id="default-treble-value">0 dB</output>
           </span>
         </label>
       </section>
 
       <section class="card">
-        <h2>Сайты с сохранённым усилением</h2>
-        <p class="empty-state" id="empty-state" hidden>Пока нет ни одного сайта с изменённым усилением.</p>
+        <h2 data-i18n="optionsSitesCard">Sites with saved boost levels</h2>
+        <p class="empty-state" id="empty-state" data-i18n="optionsEmptyState" hidden>No sites with modified boost yet.</p>
         <table class="sites-table" id="sites-table">
           <thead>
             <tr>
-              <th>Сайт</th>
-              <th>Усиление</th>
-              <th>Эффекты</th>
-              <th>Вкл.</th>
+              <th data-i18n="optionsColSite">Site</th>
+              <th data-i18n="optionsColGain">Boost</th>
+              <th data-i18n="optionsColEffects">Effects</th>
+              <th data-i18n="optionsColEnabled">On</th>
               <th></th>
             </tr>
           </thead>

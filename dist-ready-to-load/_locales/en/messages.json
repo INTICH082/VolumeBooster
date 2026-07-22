@@ -1,0 +1,197 @@
+{
+  "extName": {
+    "message": "Sound Enhancer — Boost, EQ & Noise Gate"
+  },
+  "extDescription": {
+    "message": "Boost tab volume beyond 100% with a 3-band EQ, noise gate, mono mode and sound presets. Safe limiter, per-site memory."
+  },
+  "extShortTitle": {
+    "message": "Sound Enhancer"
+  },
+  "cmdIncreaseGain": {
+    "message": "Increase volume boost by 25%"
+  },
+  "cmdDecreaseGain": {
+    "message": "Decrease volume boost by 25%"
+  },
+  "contextMenuReset": {
+    "message": "Sound Enhancer: reset this tab to 100%"
+  },
+  "offscreenJustification": {
+    "message": "Boosts tab audio volume beyond 100% for media that can't be processed directly via Web Audio (cross-origin iframes, sites with their own audio processing like YouTube)."
+  },
+  "popupTitle": {
+    "message": "Sound Enhancer"
+  },
+  "powerSwitchTitle": {
+    "message": "Turn on/off for this site"
+  },
+  "noActiveTab": {
+    "message": "No active tab"
+  },
+  "unavailableOnPage": {
+    "message": "Not available on this page"
+  },
+  "captureNote": {
+    "message": "ⓘ This site processes audio itself via Web Audio (like YouTube) — using tab capture fallback"
+  },
+  "forceCaptureBtnIdle": {
+    "message": "Sound not changing? Enable deep capture manually"
+  },
+  "forceCaptureBtnActive": {
+    "message": "Deep capture active"
+  },
+  "meterLabel": {
+    "message": "Signal level meter"
+  },
+  "gainSliderLabel": {
+    "message": "Boost level"
+  },
+  "equalizerLabel": {
+    "message": "Equalizer"
+  },
+  "equalizerTitle": {
+    "message": "Equalizer"
+  },
+  "eqBass": {
+    "message": "Bass"
+  },
+  "eqMid": {
+    "message": "Mid"
+  },
+  "eqTreble": {
+    "message": "Treble"
+  },
+  "presetsLabel": {
+    "message": "Presets"
+  },
+  "presetNormal": {
+    "message": "Normal"
+  },
+  "presetMusic": {
+    "message": "Music"
+  },
+  "presetVoice": {
+    "message": "Podcast"
+  },
+  "presetMovie": {
+    "message": "Movie"
+  },
+  "presetBass": {
+    "message": "Bass+"
+  },
+  "presetNormalDesc": {
+    "message": "No processing"
+  },
+  "presetMusicDesc": {
+    "message": "More bass and top-end air"
+  },
+  "presetVoiceDesc": {
+    "message": "Clearer voice, rumble cut"
+  },
+  "presetMovieDesc": {
+    "message": "Clear dialogue without losing effects"
+  },
+  "presetBassDesc": {
+    "message": "Maximum low end"
+  },
+  "limiterToggleLabel": {
+    "message": "Limiter (distortion protection)"
+  },
+  "noiseGateToggleLabel": {
+    "message": "Noise gate"
+  },
+  "noiseGateSensitivity": {
+    "message": "Sensitivity"
+  },
+  "monoToggleLabel": {
+    "message": "Mono (downmix to one channel)"
+  },
+  "clipWarning": {
+    "message": "⚠ Signal is clipping — enable the limiter or lower the boost"
+  },
+  "optionsLink": {
+    "message": "Settings & sites"
+  },
+  "shortcutHint": {
+    "message": "⌥⇧↑ / ⌥⇧↓ — quick adjust"
+  },
+  "optionsPageTitle": {
+    "message": "Sound Enhancer — Settings"
+  },
+  "optionsHeading": {
+    "message": "Sound Enhancer"
+  },
+  "optionsLede": {
+    "message": "Default settings and per-site saved boost levels."
+  },
+  "optionsDefaultsCard": {
+    "message": "Defaults for new sites"
+  },
+  "optionsDefaultGain": {
+    "message": "Default boost"
+  },
+  "optionsDefaultLimiter": {
+    "message": "Limiter enabled by default"
+  },
+  "optionsTabCaptureFallback": {
+    "message": "Use tab capture as a fallback for sites blocked by their own audio processing"
+  },
+  "optionsDefaultBass": {
+    "message": "Default bass"
+  },
+  "optionsDefaultMid": {
+    "message": "Default mid"
+  },
+  "optionsDefaultTreble": {
+    "message": "Default treble"
+  },
+  "optionsSitesCard": {
+    "message": "Sites with saved boost levels"
+  },
+  "optionsEmptyState": {
+    "message": "No sites with modified boost yet."
+  },
+  "optionsColSite": {
+    "message": "Site"
+  },
+  "optionsColGain": {
+    "message": "Boost"
+  },
+  "optionsColEffects": {
+    "message": "Effects"
+  },
+  "optionsColEnabled": {
+    "message": "On"
+  },
+  "optionsResetBtn": {
+    "message": "Reset"
+  },
+  "optionsSaved": {
+    "message": "Saved"
+  },
+  "yes": {
+    "message": "yes"
+  },
+  "no": {
+    "message": "no"
+  },
+  "effectNoiseGate": {
+    "message": "noise gate"
+  },
+  "effectMono": {
+    "message": "mono"
+  },
+  "effectLimiterOff": {
+    "message": "limiter off"
+  },
+  "effectNone": {
+    "message": "—"
+  },
+  "dbSuffix": {
+    "message": "$VALUE$ dB",
+    "placeholders": {
+      "value": { "content": "$1" }
+    }
+  }
+}

@@ -17,7 +17,7 @@ async function safeSet(items: Record<string, unknown>): Promise<boolean> {
     await pickStorage().set(items);
     return true;
   } catch (err) {
-    console.warn("[SoundEnhancer] Не удалось сохранить настройки (вероятно, превышена квота хранилища):", err);
+    console.warn("[SoundEnhancer] Failed to save settings (storage quota likely exceeded):", err);
     return false;
   }
 }

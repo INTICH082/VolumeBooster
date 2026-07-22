@@ -46,7 +46,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
     const streamId = await new Promise<string>((resolve, reject) => {
       chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (id) => {
         if (chrome.runtime.lastError || !id) {
-          reject(chrome.runtime.lastError ?? new Error("Идентификатор потока не получен"));
+          reject(chrome.runtime.lastError ?? new Error("No stream id returned"));
           return;
         }
         resolve(id);
@@ -62,7 +62,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
 
     await markCaptureActive(tabId, origin);
   } catch (err) {
-    console.warn("[SoundEnhancer] Резервный захват вкладки не удался:", err);
+    console.warn("[SoundEnhancer] Tab capture fallback failed:", err);
   } finally {
     captureInFlight.delete(tabId);
   }
@@ -86,8 +86,7 @@ async function ensureOffscreenDocument(): Promise<void> {
     await chrome.offscreen.createDocument({
       url: OFFSCREEN_PATH,
       reasons: [chrome.offscreen.Reason.USER_MEDIA],
-      justification:
-        "Усиливает громкость звука вкладки выше 100% для медиа, которое нельзя обработать напрямую через Web Audio (кросс-доменные iframe, сайты со своей аудио-обработкой вроде YouTube).",
+      justification: chrome.i18n.getMessage("offscreenJustification"),
     });
   })();
 
@@ -115,7 +114,7 @@ async function applySettingsToTab(tabId: number, origin: string, settings: SiteS
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "reset-gain",
-    title: "Sound Enhancer: сбросить эту вкладку на 100%",
+    title: chrome.i18n.getMessage("contextMenuReset"),
     contexts: ["action"],
   });
 });

@@ -6,6 +6,16 @@ import {
 } from "../lib/storage";
 import { gainToDb, type SiteSettings } from "../lib/types";
 
+function applyI18n(): void {
+  document.documentElement.lang = chrome.i18n.getUILanguage().split("-")[0] ?? "en";
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (key) el.textContent = chrome.i18n.getMessage(key);
+  });
+}
+
+applyI18n();
+
 const els = {
   defaultGain: document.getElementById("default-gain") as HTMLInputElement,
   defaultGainValue: document.getElementById("default-gain-value") as HTMLOutputElement,
@@ -25,7 +35,7 @@ const els = {
 let saveIndicatorTimeout: number | undefined;
 
 function flashSaved(): void {
-  els.saveIndicator.textContent = "Сохранено";
+  els.saveIndicator.textContent = chrome.i18n.getMessage("optionsSaved");
   els.saveIndicator.classList.add("is-visible");
   window.clearTimeout(saveIndicatorTimeout);
   saveIndicatorTimeout = window.setTimeout(() => {
@@ -38,10 +48,10 @@ function describeEffects(settings: SiteSettings): string {
   if (settings.eq.bass !== 0 || settings.eq.mid !== 0 || settings.eq.treble !== 0) {
     parts.push(`EQ ${settings.eq.bass >= 0 ? "+" : ""}${settings.eq.bass}/${settings.eq.mid >= 0 ? "+" : ""}${settings.eq.mid}/${settings.eq.treble >= 0 ? "+" : ""}${settings.eq.treble}`);
   }
-  if (settings.noiseGateEnabled) parts.push("шумодав");
-  if (settings.mono) parts.push("моно");
-  if (!settings.limiterEnabled) parts.push("лимитер выкл");
-  return parts.length > 0 ? parts.join(", ") : "—";
+  if (settings.noiseGateEnabled) parts.push(chrome.i18n.getMessage("effectNoiseGate"));
+  if (settings.mono) parts.push(chrome.i18n.getMessage("effectMono"));
+  if (!settings.limiterEnabled) parts.push(chrome.i18n.getMessage("effectLimiterOff"));
+  return parts.length > 0 ? parts.join(", ") : chrome.i18n.getMessage("effectNone");
 }
 
 async function renderSitesTable(): Promise<void> {
@@ -75,13 +85,13 @@ async function renderSitesTable(): Promise<void> {
     effectsCell.textContent = describeEffects(settings);
 
     const enabledCell = document.createElement("td");
-    enabledCell.textContent = settings.enabled ? "да" : "нет";
+    enabledCell.textContent = chrome.i18n.getMessage(settings.enabled ? "yes" : "no");
 
     const actionCell = document.createElement("td");
     const removeBtn = document.createElement("button");
     removeBtn.className = "remove-btn";
     removeBtn.type = "button";
-    removeBtn.textContent = "Сбросить";
+    removeBtn.textContent = chrome.i18n.getMessage("optionsResetBtn");
     removeBtn.addEventListener("click", async () => {
       await removeSiteSettings(origin);
       await renderSitesTable();
@@ -95,7 +105,7 @@ async function renderSitesTable(): Promise<void> {
 }
 
 function formatDb(value: number): string {
-  return `${value > 0 ? "+" : ""}${value} дБ`;
+  return chrome.i18n.getMessage("dbSuffix", [`${value > 0 ? "+" : ""}${value}`]);
 }
 
 async function init(): Promise<void> {

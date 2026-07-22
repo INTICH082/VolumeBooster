@@ -50,8 +50,8 @@ export const MAX_EQ_DB = 15;
 
 export interface AudioPreset {
   id: string;
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
   gain: number;
   eq: EqSettings;
   noiseGateEnabled: boolean;
@@ -61,8 +61,8 @@ export interface AudioPreset {
 export const AUDIO_PRESETS: AudioPreset[] = [
   {
     id: "normal",
-    label: "Обычный",
-    description: "Без обработки",
+    labelKey: "presetNormal",
+    descriptionKey: "presetNormalDesc",
     gain: 1,
     eq: { bass: 0, mid: 0, treble: 0 },
     noiseGateEnabled: false,
@@ -70,8 +70,8 @@ export const AUDIO_PRESETS: AudioPreset[] = [
   },
   {
     id: "music",
-    label: "Музыка",
-    description: "Больше баса и воздуха на верхах",
+    labelKey: "presetMusic",
+    descriptionKey: "presetMusicDesc",
     gain: 1.2,
     eq: { bass: 5, mid: -1, treble: 3 },
     noiseGateEnabled: false,
@@ -79,8 +79,8 @@ export const AUDIO_PRESETS: AudioPreset[] = [
   },
   {
     id: "voice",
-    label: "Подкаст / речь",
-    description: "Разборчивее голос, срезан гул",
+    labelKey: "presetVoice",
+    descriptionKey: "presetVoiceDesc",
     gain: 1.3,
     eq: { bass: -4, mid: 6, treble: 2 },
     noiseGateEnabled: true,
@@ -88,8 +88,8 @@ export const AUDIO_PRESETS: AudioPreset[] = [
   },
   {
     id: "movie",
-    label: "Кино",
-    description: "Чёткие диалоги без потери эффектов",
+    labelKey: "presetMovie",
+    descriptionKey: "presetMovieDesc",
     gain: 1.15,
     eq: { bass: 2, mid: 4, treble: 2 },
     noiseGateEnabled: true,
@@ -97,8 +97,8 @@ export const AUDIO_PRESETS: AudioPreset[] = [
   },
   {
     id: "bass",
-    label: "Бас+",
-    description: "Максимум низких частот",
+    labelKey: "presetBass",
+    descriptionKey: "presetBassDesc",
     gain: 1.1,
     eq: { bass: 10, mid: -2, treble: 0 },
     noiseGateEnabled: false,

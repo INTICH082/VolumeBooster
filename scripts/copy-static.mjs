@@ -12,6 +12,7 @@ async function copy(fromRel, toRel = fromRel) {
 }
 
 await copy("manifest.json");
+await copy("_locales", "_locales");
 await copy("public/icons", "public/icons");
 await copy("src/popup/popup.html", "popup/popup.html");
 await copy("src/popup/popup.css", "popup/popup.css");

@@ -3,6 +3,40 @@ import { AUDIO_PRESETS, gainToDb, originFromUrl, type ExtensionMessage, type Sit
 
 const METER_BAR_COUNT = 28;
 
+function applyI18n(): void {
+  document.documentElement.lang = chrome.i18n.getUILanguage().split("-")[0] ?? "en";
+
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (key) el.textContent = chrome.i18n.getMessage(key);
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((el) => {
+    const key = el.dataset.i18nTitle;
+    if (key) el.title = chrome.i18n.getMessage(key);
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-aria-label]").forEach((el) => {
+    const key = el.dataset.i18nAriaLabel;
+    if (key) el.setAttribute("aria-label", chrome.i18n.getMessage(key));
+  });
+}
+
+function buildPresetButtons(): HTMLButtonElement[] {
+  const container = document.getElementById("presets") as HTMLElement;
+  container.innerHTML = "";
+  return AUDIO_PRESETS.map((preset) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset";
+    btn.dataset.preset = preset.id;
+    btn.title = chrome.i18n.getMessage(preset.descriptionKey);
+    btn.textContent = chrome.i18n.getMessage(preset.labelKey);
+    container.appendChild(btn);
+    return btn;
+  });
+}
+
+applyI18n();
+
 const els = {
   enabledToggle: document.getElementById("enabled-toggle") as HTMLInputElement,
   limiterToggle: document.getElementById("limiter-toggle") as HTMLInputElement,
@@ -25,7 +59,7 @@ const els = {
   meterBars: document.getElementById("meter-bars") as HTMLElement,
   clipWarning: document.getElementById("clip-warning") as HTMLElement,
   optionsLink: document.getElementById("options-link") as HTMLButtonElement,
-  presets: Array.from(document.querySelectorAll<HTMLButtonElement>(".preset")),
+  presets: buildPresetButtons(),
 };
 
 let activeTabId: number | null = null;
@@ -184,9 +218,9 @@ async function refreshCaptureActiveLabel(): Promise<void> {
       tabId: activeTabId,
     } satisfies ExtensionMessage)) as ExtensionMessage | undefined;
     if (result?.type === "CAPTURE_ACTIVE_RESPONSE") {
-      els.forceCaptureBtn.textContent = result.active
-        ? "Резервный захват активен"
-        : "Звук не меняется? Включить резервный захват вручную";
+      els.forceCaptureBtn.textContent = chrome.i18n.getMessage(
+        result.active ? "forceCaptureBtnActive" : "forceCaptureBtnIdle",
+      );
       els.forceCaptureBtn.disabled = result.active;
       if (result.active) els.captureNote.hidden = false;
     }
@@ -210,7 +244,7 @@ async function init(): Promise<void> {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url) {
-    els.originLabel.textContent = "Нет активной вкладки";
+    els.originLabel.textContent = chrome.i18n.getMessage("noActiveTab");
     disableControls();
     return;
   }
@@ -219,7 +253,7 @@ async function init(): Promise<void> {
   origin = originFromUrl(tab.url);
 
   if (!/^https?:/.test(tab.url)) {
-    els.originLabel.textContent = "Недоступно на этой странице";
+    els.originLabel.textContent = chrome.i18n.getMessage("unavailableOnPage");
     disableControls();
     return;
   }

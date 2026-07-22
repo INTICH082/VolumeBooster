@@ -1,0 +1,197 @@
+{
+  "extName": {
+    "message": "Sound Enhancer — звук, эквалайзер, шумодав"
+  },
+  "extDescription": {
+    "message": "Усиливает громкость вкладки выше 100%: эквалайзер, шумоподавитель, моно-режим и звуковые пресеты. Безопасный лимитер."
+  },
+  "extShortTitle": {
+    "message": "Sound Enhancer"
+  },
+  "cmdIncreaseGain": {
+    "message": "Увеличить усиление на 25%"
+  },
+  "cmdDecreaseGain": {
+    "message": "Уменьшить усиление на 25%"
+  },
+  "contextMenuReset": {
+    "message": "Sound Enhancer: сбросить эту вкладку на 100%"
+  },
+  "offscreenJustification": {
+    "message": "Усиливает громкость звука вкладки выше 100% для медиа, которое нельзя обработать напрямую через Web Audio (кросс-доменные iframe, сайты со своей аудио-обработкой вроде YouTube)."
+  },
+  "popupTitle": {
+    "message": "Sound Enhancer"
+  },
+  "powerSwitchTitle": {
+    "message": "Включить/выключить для этого сайта"
+  },
+  "noActiveTab": {
+    "message": "Нет активной вкладки"
+  },
+  "unavailableOnPage": {
+    "message": "Недоступно на этой странице"
+  },
+  "captureNote": {
+    "message": "ⓘ Этот сайт сам обрабатывает звук через Web Audio (как YouTube) — используется резервный захват вкладки"
+  },
+  "forceCaptureBtnIdle": {
+    "message": "Звук не меняется? Включить резервный захват вручную"
+  },
+  "forceCaptureBtnActive": {
+    "message": "Резервный захват активен"
+  },
+  "meterLabel": {
+    "message": "Индикатор уровня сигнала"
+  },
+  "gainSliderLabel": {
+    "message": "Уровень усиления"
+  },
+  "equalizerLabel": {
+    "message": "Эквалайзер"
+  },
+  "equalizerTitle": {
+    "message": "Эквалайзер"
+  },
+  "eqBass": {
+    "message": "Бас"
+  },
+  "eqMid": {
+    "message": "Середина"
+  },
+  "eqTreble": {
+    "message": "Верх"
+  },
+  "presetsLabel": {
+    "message": "Пресеты"
+  },
+  "presetNormal": {
+    "message": "Обычный"
+  },
+  "presetMusic": {
+    "message": "Музыка"
+  },
+  "presetVoice": {
+    "message": "Подкаст"
+  },
+  "presetMovie": {
+    "message": "Кино"
+  },
+  "presetBass": {
+    "message": "Бас+"
+  },
+  "presetNormalDesc": {
+    "message": "Без обработки"
+  },
+  "presetMusicDesc": {
+    "message": "Больше баса и воздуха на верхах"
+  },
+  "presetVoiceDesc": {
+    "message": "Разборчивее голос, срезан гул"
+  },
+  "presetMovieDesc": {
+    "message": "Чёткие диалоги без потери эффектов"
+  },
+  "presetBassDesc": {
+    "message": "Максимум низких частот"
+  },
+  "limiterToggleLabel": {
+    "message": "Лимитер (защита от искажений)"
+  },
+  "noiseGateToggleLabel": {
+    "message": "Шумоподавитель"
+  },
+  "noiseGateSensitivity": {
+    "message": "Чувствительность"
+  },
+  "monoToggleLabel": {
+    "message": "Моно (свести в один канал)"
+  },
+  "clipWarning": {
+    "message": "⚠ Уровень зашкаливает — включите лимитер или снизьте усиление"
+  },
+  "optionsLink": {
+    "message": "Настройки и сайты"
+  },
+  "shortcutHint": {
+    "message": "⌥⇧↑ / ⌥⇧↓ — быстрая регулировка"
+  },
+  "optionsPageTitle": {
+    "message": "Sound Enhancer — настройки"
+  },
+  "optionsHeading": {
+    "message": "Sound Enhancer"
+  },
+  "optionsLede": {
+    "message": "Настройки по умолчанию и усиление, сохранённое для отдельных сайтов."
+  },
+  "optionsDefaultsCard": {
+    "message": "Значения по умолчанию для новых сайтов"
+  },
+  "optionsDefaultGain": {
+    "message": "Усиление по умолчанию"
+  },
+  "optionsDefaultLimiter": {
+    "message": "Лимитер включён по умолчанию"
+  },
+  "optionsTabCaptureFallback": {
+    "message": "Использовать захват вкладки как резервный способ для сайтов со своей аудио-обработкой"
+  },
+  "optionsDefaultBass": {
+    "message": "Бас по умолчанию"
+  },
+  "optionsDefaultMid": {
+    "message": "Середина по умолчанию"
+  },
+  "optionsDefaultTreble": {
+    "message": "Верх по умолчанию"
+  },
+  "optionsSitesCard": {
+    "message": "Сайты с сохранённым усилением"
+  },
+  "optionsEmptyState": {
+    "message": "Пока нет ни одного сайта с изменённым усилением."
+  },
+  "optionsColSite": {
+    "message": "Сайт"
+  },
+  "optionsColGain": {
+    "message": "Усиление"
+  },
+  "optionsColEffects": {
+    "message": "Эффекты"
+  },
+  "optionsColEnabled": {
+    "message": "Вкл."
+  },
+  "optionsResetBtn": {
+    "message": "Сбросить"
+  },
+  "optionsSaved": {
+    "message": "Сохранено"
+  },
+  "yes": {
+    "message": "да"
+  },
+  "no": {
+    "message": "нет"
+  },
+  "effectNoiseGate": {
+    "message": "шумодав"
+  },
+  "effectMono": {
+    "message": "моно"
+  },
+  "effectLimiterOff": {
+    "message": "лимитер выкл"
+  },
+  "effectNone": {
+    "message": "—"
+  },
+  "dbSuffix": {
+    "message": "$VALUE$ дБ",
+    "placeholders": {
+      "value": { "content": "$1" }
+    }
+  }
+}

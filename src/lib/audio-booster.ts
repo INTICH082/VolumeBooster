@@ -234,7 +234,7 @@ export class AudioBooster {
       this.attached.add(el);
       return true;
     } catch (err) {
-      console.warn("[SoundEnhancer] Не удалось подключить элемент через Web Audio:", err);
+      console.warn("[SoundEnhancer] Could not attach element via Web Audio:", err);
       return false;
     }
   }

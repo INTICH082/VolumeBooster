@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="dark" />
-    <title>Sound Enhancer</title>
+    <title data-i18n="popupTitle">Sound Enhancer</title>
     <link rel="stylesheet" href="./popup.css" />
   </head>
   <body>
@@ -13,21 +13,21 @@
           <span class="brand__mark" aria-hidden="true"></span>
           <span class="brand__name">Sound&nbsp;Enhancer</span>
         </div>
-        <label class="power-switch" title="Включить/выключить для этого сайта">
+        <label class="power-switch" data-i18n-title="powerSwitchTitle" title="Turn on/off for this site">
           <input type="checkbox" id="enabled-toggle" checked />
           <span class="power-switch__track"><span class="power-switch__thumb"></span></span>
         </label>
       </header>
 
       <p class="origin" id="origin-label">example.com</p>
-      <p class="capture-note" id="capture-note" hidden>
-        ⓘ Этот сайт сам обрабатывает звук через Web Audio (как YouTube) — используется резервный захват вкладки
+      <p class="capture-note" id="capture-note" data-i18n="captureNote" hidden>
+        This site processes audio itself via Web Audio (like YouTube) — using tab capture fallback
       </p>
-      <button type="button" id="force-capture-btn" class="force-capture-btn" hidden>
-        Звук не меняется? Включить резервный захват вручную
+      <button type="button" id="force-capture-btn" class="force-capture-btn" data-i18n="forceCaptureBtnIdle" hidden>
+        Sound not changing? Enable deep capture manually
       </button>
 
-      <section class="meter" aria-label="Индикатор уровня сигнала">
+      <section class="meter" data-i18n-aria-label="meterLabel" aria-label="Signal level meter">
         <div class="meter__bars" id="meter-bars"></div>
         <div class="meter__scale">
           <span>−24</span><span>−12</span><span>−6</span><span>0</span><span class="meter__scale-hot">+6dB</span>
@@ -39,64 +39,58 @@
           <span class="gain-readout__value" id="gain-percent">100%</span>
           <span class="gain-readout__db" id="gain-db">0.0 dB</span>
         </div>
-        <input type="range" id="gain-slider" min="0" max="5" step="0.05" value="1" aria-label="Уровень усиления" />
+        <input type="range" id="gain-slider" min="0" max="5" step="0.05" value="1" data-i18n-aria-label="gainSliderLabel" aria-label="Boost level" />
         <div class="gain-control__ticks">
           <span>0%</span><span>100%</span><span>250%</span><span>500%</span>
         </div>
       </section>
 
-      <section class="section-block" aria-label="Эквалайзер">
-        <h2 class="section-title">Эквалайзер</h2>
+      <section class="section-block" data-i18n-aria-label="equalizerLabel" aria-label="Equalizer">
+        <h2 class="section-title" data-i18n="equalizerTitle">Equalizer</h2>
         <div class="eq-row">
-          <span class="eq-row__label">Бас</span>
+          <span class="eq-row__label" data-i18n="eqBass">Bass</span>
           <input type="range" class="eq-slider" id="eq-bass" min="-15" max="15" step="1" value="0" />
           <output class="eq-row__value" id="eq-bass-value">0</output>
         </div>
         <div class="eq-row">
-          <span class="eq-row__label">Середина</span>
+          <span class="eq-row__label" data-i18n="eqMid">Mid</span>
           <input type="range" class="eq-slider" id="eq-mid" min="-15" max="15" step="1" value="0" />
           <output class="eq-row__value" id="eq-mid-value">0</output>
         </div>
         <div class="eq-row">
-          <span class="eq-row__label">Верх</span>
+          <span class="eq-row__label" data-i18n="eqTreble">Treble</span>
           <input type="range" class="eq-slider" id="eq-treble" min="-15" max="15" step="1" value="0" />
           <output class="eq-row__value" id="eq-treble-value">0</output>
         </div>
       </section>
 
-      <section class="presets" aria-label="Пресеты">
-        <button type="button" class="preset" data-preset="normal">Обычный</button>
-        <button type="button" class="preset" data-preset="music">Музыка</button>
-        <button type="button" class="preset" data-preset="voice">Подкаст</button>
-        <button type="button" class="preset" data-preset="movie">Кино</button>
-        <button type="button" class="preset" data-preset="bass">Бас+</button>
-      </section>
+      <section class="presets" id="presets" data-i18n-aria-label="presetsLabel" aria-label="Presets"></section>
 
       <section class="options">
         <label class="option-row">
-          <span>Лимитер (защита от искажений)</span>
+          <span data-i18n="limiterToggleLabel">Limiter (distortion protection)</span>
           <input type="checkbox" id="limiter-toggle" checked />
         </label>
         <label class="option-row">
-          <span>Шумоподавитель</span>
+          <span data-i18n="noiseGateToggleLabel">Noise gate</span>
           <input type="checkbox" id="noise-gate-toggle" />
         </label>
         <div class="sub-row" id="noise-gate-row" hidden>
-          <span class="sub-row__label">Чувствительность</span>
+          <span class="sub-row__label" data-i18n="noiseGateSensitivity">Sensitivity</span>
           <input type="range" id="noise-gate-threshold" min="0.005" max="0.08" step="0.005" value="0.02" />
         </div>
         <label class="option-row">
-          <span>Моно (свести в один канал)</span>
+          <span data-i18n="monoToggleLabel">Mono (downmix to one channel)</span>
           <input type="checkbox" id="mono-toggle" />
         </label>
-        <p class="clip-warning" id="clip-warning" role="status" hidden>
-          ⚠ Уровень зашкаливает — включите лимитер или снизьте усиление
+        <p class="clip-warning" id="clip-warning" data-i18n="clipWarning" role="status" hidden>
+          ⚠ Signal is clipping — enable the limiter or lower the boost
         </p>
       </section>
 
       <footer class="panel__footer">
-        <button type="button" id="options-link" class="link-button">Настройки и сайты</button>
-        <span class="hint">⌥⇧↑ / ⌥⇧↓ — быстрая регулировка</span>
+        <button type="button" id="options-link" class="link-button" data-i18n="optionsLink">Settings & sites</button>
+        <span class="hint" data-i18n="shortcutHint">⌥⇧↑ / ⌥⇧↓ — quick adjust</span>
       </footer>
     </main>
     <script type="module" src="./popup.js"></script>
