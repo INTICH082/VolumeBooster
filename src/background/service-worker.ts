@@ -34,12 +34,16 @@ async function startCaptureWithStreamId(tabId: number, origin: string, streamId:
   const siteSettings = await getSiteSettings(origin);
   await ensureOffscreenDocument();
 
-  await chrome.runtime.sendMessage({
+  const response = (await chrome.runtime.sendMessage({
     type: "START_OFFSCREEN_CAPTURE",
     streamId,
     tabId,
     settings: siteSettings,
-  });
+  })) as { ok: boolean; error?: string } | undefined;
+
+  if (!response?.ok) {
+    throw new Error(response?.error ?? "offscreen document did not respond");
+  }
 
   await markCaptureActive(tabId, origin);
 }

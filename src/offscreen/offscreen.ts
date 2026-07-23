@@ -64,13 +64,21 @@ function stopCapture(tabId: number): void {
   activeCaptures.delete(tabId);
 }
 
-chrome.runtime.onMessage.addListener((message: OffscreenMessage) => {
+chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendResponse) => {
   if (message.type === "START_OFFSCREEN_CAPTURE") {
-    void startCapture(message);
+    startCapture(message)
+      .then(() => sendResponse({ ok: true }))
+      .catch((err: unknown) => {
+        const errText = err instanceof Error ? err.message : String(err);
+        console.warn("[SoundEnhancer] Offscreen capture failed:", err);
+        sendResponse({ ok: false, error: errText });
+      });
+    return true;
   } else if (message.type === "STOP_OFFSCREEN_CAPTURE") {
     stopCapture(message.tabId);
   } else if (message.type === "UPDATE_CAPTURE_SETTINGS") {
     const existing = activeCaptures.get(message.tabId);
     if (existing) applySettings(existing.booster, message.settings);
   }
+  return false;
 });
