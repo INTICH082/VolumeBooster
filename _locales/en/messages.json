@@ -41,6 +41,12 @@
   "forceCaptureBtnActive": {
     "message": "Deep capture active"
   },
+  "captureErrorPrefix": {
+    "message": "Deep capture failed: $ERROR$",
+    "placeholders": {
+      "error": { "content": "$1" }
+    }
+  },
   "meterLabel": {
     "message": "Signal level meter"
   },

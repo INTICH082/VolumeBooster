@@ -41,6 +41,12 @@
   "forceCaptureBtnActive": {
     "message": "Резервный захват активен"
   },
+  "captureErrorPrefix": {
+    "message": "Резервный захват не удался: $ERROR$",
+    "placeholders": {
+      "error": { "content": "$1" }
+    }
+  },
   "meterLabel": {
     "message": "Индикатор уровня сигнала"
   },

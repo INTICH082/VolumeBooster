@@ -30,6 +30,20 @@ async function markCaptureInactive(tabId: number): Promise<void> {
   await chrome.storage.session.set({ [CAPTURES_KEY]: captures });
 }
 
+async function startCaptureWithStreamId(tabId: number, origin: string, streamId: string): Promise<void> {
+  const siteSettings = await getSiteSettings(origin);
+  await ensureOffscreenDocument();
+
+  await chrome.runtime.sendMessage({
+    type: "START_OFFSCREEN_CAPTURE",
+    streamId,
+    tabId,
+    settings: siteSettings,
+  });
+
+  await markCaptureActive(tabId, origin);
+}
+
 async function startTabCaptureFallback(tabId: number, origin: string): Promise<void> {
   if (captureInFlight.has(tabId) || (await isCaptureActive(tabId))) return;
   captureInFlight.add(tabId);
@@ -41,8 +55,6 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
     const siteSettings = await getSiteSettings(origin);
     if (!siteSettings.enabled) return;
 
-    await ensureOffscreenDocument();
-
     const streamId = await new Promise<string>((resolve, reject) => {
       chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (id) => {
         if (chrome.runtime.lastError || !id) {
@@ -53,14 +65,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
       });
     });
 
-    await chrome.runtime.sendMessage({
-      type: "START_OFFSCREEN_CAPTURE",
-      streamId,
-      tabId,
-      settings: siteSettings,
-    });
-
-    await markCaptureActive(tabId, origin);
+    await startCaptureWithStreamId(tabId, origin, streamId);
   } catch (err) {
     console.warn("[SoundEnhancer] Tab capture fallback failed:", err);
   } finally {
@@ -173,6 +178,15 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
       case "REQUEST_TAB_CAPTURE": {
         await startTabCaptureFallback(message.tabId, message.origin);
         break;
+      }
+      case "START_CAPTURE_WITH_STREAM_ID": {
+        try {
+          await startCaptureWithStreamId(message.tabId, message.origin, message.streamId);
+          sendResponse({ type: "START_CAPTURE_RESULT", ok: true } satisfies ExtensionMessage);
+        } catch (err) {
+          sendResponse({ type: "START_CAPTURE_RESULT", ok: false, error: String(err) } satisfies ExtensionMessage);
+        }
+        return;
       }
       case "STOP_TAB_CAPTURE": {
         await stopTabCaptureFallback(message.tabId);

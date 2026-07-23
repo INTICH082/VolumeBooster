@@ -121,6 +121,8 @@ export type ExtensionMessage =
   | { type: "STATE_RESPONSE"; origin: string; settings: SiteSettings; meterSupported: boolean; usingDeepCapture: boolean }
   | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean }
   | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string }
+  | { type: "START_CAPTURE_WITH_STREAM_ID"; tabId: number; origin: string; streamId: string }
+  | { type: "START_CAPTURE_RESULT"; ok: boolean; error?: string }
   | { type: "STOP_TAB_CAPTURE"; tabId: number }
   | { type: "CONTENT_ATTACHED"; origin: string; elementCount: number }
   | { type: "REQUEST_TAB_CAPTURE_HINT"; origin: string }

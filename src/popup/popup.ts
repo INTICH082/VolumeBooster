@@ -47,6 +47,7 @@ const els = {
   originLabel: document.getElementById("origin-label") as HTMLElement,
   captureNote: document.getElementById("capture-note") as HTMLElement,
   forceCaptureBtn: document.getElementById("force-capture-btn") as HTMLButtonElement,
+  captureError: document.getElementById("capture-error") as HTMLElement,
   gainSlider: document.getElementById("gain-slider") as HTMLInputElement,
   gainPercent: document.getElementById("gain-percent") as HTMLElement,
   gainDb: document.getElementById("gain-db") as HTMLElement,
@@ -229,13 +230,36 @@ async function refreshCaptureActiveLabel(): Promise<void> {
 
 async function requestDeepCapture(): Promise<void> {
   if (activeTabId === null) return;
+  els.captureError.hidden = true;
+  els.forceCaptureBtn.disabled = true;
+
   try {
-    await chrome.runtime.sendMessage({
-      type: "REQUEST_TAB_CAPTURE",
+    const streamId = await new Promise<string>((resolve, reject) => {
+      chrome.tabCapture.getMediaStreamId({ targetTabId: activeTabId as number }, (id) => {
+        if (chrome.runtime.lastError || !id) {
+          reject(new Error(chrome.runtime.lastError?.message ?? "no stream id returned"));
+          return;
+        }
+        resolve(id);
+      });
+    });
+
+    const result = (await chrome.runtime.sendMessage({
+      type: "START_CAPTURE_WITH_STREAM_ID",
       tabId: activeTabId,
       origin,
-    } satisfies ExtensionMessage);
-  } catch {}
+      streamId,
+    } satisfies ExtensionMessage)) as ExtensionMessage | undefined;
+
+    if (result?.type === "START_CAPTURE_RESULT" && !result.ok) {
+      throw new Error(result.error ?? "unknown error");
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    els.captureError.textContent = chrome.i18n.getMessage("captureErrorPrefix", [message]);
+    els.captureError.hidden = false;
+  }
+
   await refreshCaptureActiveLabel();
 }
 

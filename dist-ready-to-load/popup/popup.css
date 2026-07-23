@@ -97,6 +97,19 @@ body {
   color: var(--accent);
 }
 
+.capture-error {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--hot);
+  background: rgba(217, 86, 74, 0.1);
+  border: 1px solid rgba(217, 86, 74, 0.3);
+  border-radius: 6px;
+  padding: 6px 8px;
+  word-break: break-word;
+  font-family: var(--font-mono);
+}
+
 .power-switch input {
   position: absolute;
   opacity: 0;
