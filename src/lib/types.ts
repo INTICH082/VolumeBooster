@@ -13,6 +13,8 @@ export interface SiteSettings {
   noiseGateThreshold: number;
   mono: boolean;
   pan: number;
+  normalizationEnabled: boolean;
+  targetLufs: number;
 }
 
 export interface GlobalSettings {
@@ -20,6 +22,8 @@ export interface GlobalSettings {
   defaultLimiterEnabled: boolean;
   useTabCaptureFallback: boolean;
   defaultEq: EqSettings;
+  defaultNormalizationEnabled: boolean;
+  defaultTargetLufs: number;
 }
 
 export const DEFAULT_EQ: EqSettings = { bass: 0, mid: 0, treble: 0 };
@@ -29,6 +33,8 @@ export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
   defaultLimiterEnabled: true,
   useTabCaptureFallback: true,
   defaultEq: DEFAULT_EQ,
+  defaultNormalizationEnabled: false,
+  defaultTargetLufs: -16,
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -40,7 +46,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   noiseGateThreshold: 0.02,
   mono: false,
   pan: 0,
+  normalizationEnabled: false,
+  targetLufs: -16,
 };
+
+export const MIN_TARGET_LUFS = -24;
+export const MAX_TARGET_LUFS = -6;
 
 export const MIN_GAIN = 0;
 export const MAX_GAIN = 5;
@@ -114,12 +125,13 @@ export type ExtensionMessage =
   | { type: "SET_NOISE_GATE"; origin: string; enabled: boolean; threshold: number }
   | { type: "SET_MONO"; origin: string; mono: boolean }
   | { type: "SET_PAN"; origin: string; pan: number }
+  | { type: "SET_NORMALIZATION"; origin: string; enabled: boolean; targetLufs: number }
   | { type: "APPLY_SETTINGS"; origin: string; settings: SiteSettings }
   | { type: "APPLY_SETTINGS_TO_TAB"; tabId: number; origin: string; settings: SiteSettings }
   | { type: "UPDATE_CAPTURE_SETTINGS"; tabId: number; settings: SiteSettings }
   | { type: "GET_STATE"; origin: string }
   | { type: "STATE_RESPONSE"; origin: string; settings: SiteSettings; meterSupported: boolean; usingDeepCapture: boolean }
-  | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean }
+  | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean; lufs: number | null }
   | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string }
   | { type: "START_CAPTURE_WITH_STREAM_ID"; tabId: number; origin: string; streamId: string }
   | { type: "START_CAPTURE_RESULT"; ok: boolean; error?: string }

@@ -20,5 +20,6 @@ await copy("src/options/options.html", "options/options.html");
 await copy("src/options/options.css", "options/options.css");
 await copy("src/offscreen/offscreen.html", "offscreen/offscreen.html");
 await copy("src/worklet/noise-gate-processor.js", "worklet/noise-gate-processor.js");
+await copy("src/worklet/loudness-meter-processor.js", "worklet/loudness-meter-processor.js");
 
 console.log("Статические файлы скопированы в dist/.");

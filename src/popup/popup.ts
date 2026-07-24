@@ -44,6 +44,11 @@ const els = {
   noiseGateRow: document.getElementById("noise-gate-row") as HTMLElement,
   noiseGateThreshold: document.getElementById("noise-gate-threshold") as HTMLInputElement,
   monoToggle: document.getElementById("mono-toggle") as HTMLInputElement,
+  normalizationToggle: document.getElementById("normalization-toggle") as HTMLInputElement,
+  normalizationRow: document.getElementById("normalization-row") as HTMLElement,
+  targetLufs: document.getElementById("target-lufs") as HTMLInputElement,
+  targetLufsValue: document.getElementById("target-lufs-value") as HTMLOutputElement,
+  lufsReadout: document.getElementById("lufs-readout") as HTMLElement,
   originLabel: document.getElementById("origin-label") as HTMLElement,
   captureNote: document.getElementById("capture-note") as HTMLElement,
   forceCaptureBtn: document.getElementById("force-capture-btn") as HTMLButtonElement,
@@ -76,7 +81,7 @@ function buildMeterBars(): void {
   }
 }
 
-function renderMeter(rms: number, clipping: boolean): void {
+function renderMeter(rms: number, clipping: boolean, lufs: number | null): void {
   const bars = els.meterBars.children;
   const activeCount = Math.round(Math.min(1, rms * 2.4) * METER_BAR_COUNT);
   for (let i = 0; i < bars.length; i++) {
@@ -95,6 +100,13 @@ function renderMeter(rms: number, clipping: boolean): void {
 
   clipStreak = clipping ? clipStreak + 1 : Math.max(0, clipStreak - 1);
   els.clipWarning.hidden = clipStreak < 3;
+
+  if (lufs !== null && els.normalizationToggle.checked) {
+    els.lufsReadout.textContent = chrome.i18n.getMessage("lufsReadout", [lufs.toFixed(1)]);
+    els.lufsReadout.hidden = false;
+  } else {
+    els.lufsReadout.hidden = true;
+  }
 }
 
 function updateGainReadout(gain: number): void {
@@ -291,6 +303,10 @@ async function init(): Promise<void> {
   els.noiseGateToggle.checked = settings.noiseGateEnabled;
   els.noiseGateRow.hidden = !settings.noiseGateEnabled;
   els.noiseGateThreshold.value = String(settings.noiseGateThreshold);
+  els.normalizationToggle.checked = settings.normalizationEnabled;
+  els.normalizationRow.hidden = !settings.normalizationEnabled;
+  els.targetLufs.value = String(settings.targetLufs);
+  els.targetLufsValue.textContent = String(settings.targetLufs);
   updateGainReadout(settings.gain);
   updateEqReadout(settings.eq);
   updateActivePresetHighlight(settings);
@@ -350,6 +366,21 @@ async function init(): Promise<void> {
     await syncSettings(updated);
   });
 
+  els.normalizationToggle.addEventListener("change", async () => {
+    const enabled = els.normalizationToggle.checked;
+    els.normalizationRow.hidden = !enabled;
+    const targetLufs = Number(els.targetLufs.value);
+    const updated = await setSiteSettings(origin, { normalizationEnabled: enabled, targetLufs });
+    await syncSettings(updated);
+  });
+
+  els.targetLufs.addEventListener("input", async () => {
+    const targetLufs = Number(els.targetLufs.value);
+    els.targetLufsValue.textContent = String(targetLufs);
+    const updated = await setSiteSettings(origin, { targetLufs });
+    await syncSettings(updated);
+  });
+
   els.optionsLink.addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
   });
@@ -360,7 +391,7 @@ async function init(): Promise<void> {
 
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === "METER_UPDATE" && message.origin === origin) {
-      renderMeter(message.rms, message.clipping);
+      renderMeter(message.rms, message.clipping, message.lufs);
     }
   });
 }
@@ -371,6 +402,8 @@ function setControlsDisabled(disabled: boolean): void {
   els.noiseGateToggle.disabled = disabled;
   els.noiseGateThreshold.disabled = disabled;
   els.monoToggle.disabled = disabled;
+  els.normalizationToggle.disabled = disabled;
+  els.targetLufs.disabled = disabled;
   els.eqBass.disabled = disabled;
   els.eqMid.disabled = disabled;
   els.eqTreble.disabled = disabled;

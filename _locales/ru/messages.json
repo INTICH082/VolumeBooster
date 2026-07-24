@@ -113,6 +113,45 @@
   "monoToggleLabel": {
     "message": "Моно (свести в один канал)"
   },
+  "normalizationToggleLabel": {
+    "message": "Нормализация громкости (LUFS)"
+  },
+  "normalizationTarget": {
+    "message": "Цель"
+  },
+  "lufsReadout": {
+    "message": "Громкость: $VALUE$ LUFS",
+    "placeholders": {
+      "value": { "content": "$1" }
+    }
+  },
+  "optionsDefaultNormalization": {
+    "message": "Нормализация громкости включена по умолчанию"
+  },
+  "optionsDefaultTargetLufs": {
+    "message": "Целевая громкость по умолчанию"
+  },
+  "diagnosticsCard": {
+    "message": "Диагностика"
+  },
+  "diagnosticsLede": {
+    "message": "Последние события и ошибки захвата — пригодится при сообщении о проблеме на конкретном сайте."
+  },
+  "diagnosticsNoCaptures": {
+    "message": "Нет активных сессий резервного захвата."
+  },
+  "diagnosticsEmptyState": {
+    "message": "Пока нет записанных событий."
+  },
+  "diagnosticsCopy": {
+    "message": "Скопировать"
+  },
+  "diagnosticsClear": {
+    "message": "Очистить"
+  },
+  "diagnosticsCopied": {
+    "message": "Скопировано"
+  },
   "clipWarning": {
     "message": "⚠ Уровень зашкаливает — включите лимитер или снизьте усиление"
   },

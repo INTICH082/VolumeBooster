@@ -1,5 +1,6 @@
 import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 import { getGlobalSettings, getSiteSettings } from "../lib/storage";
+import { logDiagnostic } from "../lib/diagnostics";
 
 const OFFSCREEN_PATH = "offscreen/offscreen.html";
 const CAPTURES_KEY = "activeCaptures";
@@ -42,9 +43,11 @@ async function startCaptureWithStreamId(tabId: number, origin: string, streamId:
   })) as { ok: boolean; error?: string } | undefined;
 
   if (!response?.ok) {
+    await logDiagnostic("background", "error", `Offscreen capture failed for ${origin}: ${response?.error ?? "no response"}`);
     throw new Error(response?.error ?? "offscreen document did not respond");
   }
 
+  await logDiagnostic("background", "info", `Deep capture started for ${origin} (tab ${tabId})`);
   await markCaptureActive(tabId, origin);
 }
 
@@ -72,6 +75,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
     await startCaptureWithStreamId(tabId, origin, streamId);
   } catch (err) {
     console.warn("[SoundEnhancer] Tab capture fallback failed:", err);
+    await logDiagnostic("background", "error", `Automatic tab capture failed for ${origin}: ${String(err)}`);
   } finally {
     captureInFlight.delete(tabId);
   }
@@ -175,6 +179,7 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
       }
       case "REQUEST_TAB_CAPTURE_HINT": {
         if (sender.tab?.id !== undefined) {
+          await logDiagnostic("content-script", "warn", `Normal Web Audio attach failed for ${message.origin}, requesting deep capture`);
           await startTabCaptureFallback(sender.tab.id, message.origin);
         }
         break;
@@ -188,6 +193,7 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
           await startCaptureWithStreamId(message.tabId, message.origin, message.streamId);
           sendResponse({ type: "START_CAPTURE_RESULT", ok: true } satisfies ExtensionMessage);
         } catch (err) {
+          await logDiagnostic("popup", "error", `Manual deep capture failed for ${message.origin}: ${String(err)}`);
           sendResponse({ type: "START_CAPTURE_RESULT", ok: false, error: String(err) } satisfies ExtensionMessage);
         }
         return;

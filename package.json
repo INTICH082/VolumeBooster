@@ -9,10 +9,14 @@
     "build": "npm run clean && node scripts/build.mjs && node scripts/copy-static.mjs",
     "watch": "node scripts/build.mjs --watch",
     "package": "npm run build && node scripts/package-zip.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit --project tsconfig.tests.json",
+    "test": "npm run build && playwright test",
+    "test:headed": "npm run build && playwright test --headed"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@types/chrome": "^0.0.270",
+    "@types/node": "^26.1.1",
     "esbuild": "^0.23.1",
     "typescript": "^5.5.4"
   }

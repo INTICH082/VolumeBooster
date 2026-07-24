@@ -39,7 +39,7 @@
   "options_page": "options/options.html",
   "web_accessible_resources": [
     {
-      "resources": ["worklet/noise-gate-processor.js"],
+      "resources": ["worklet/noise-gate-processor.js", "worklet/loudness-meter-processor.js"],
       "matches": ["<all_urls>"]
     }
   ],

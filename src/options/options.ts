@@ -5,6 +5,7 @@ import {
   setGlobalSettings,
 } from "../lib/storage";
 import { gainToDb, type SiteSettings } from "../lib/types";
+import { clearDiagnostics, formatDiagnosticsAsText, getDiagnostics, type DiagnosticEntry } from "../lib/diagnostics";
 
 function applyI18n(): void {
   document.documentElement.lang = chrome.i18n.getUILanguage().split("-")[0] ?? "en";
@@ -27,9 +28,18 @@ const els = {
   defaultMidValue: document.getElementById("default-mid-value") as HTMLOutputElement,
   defaultTreble: document.getElementById("default-treble") as HTMLInputElement,
   defaultTrebleValue: document.getElementById("default-treble-value") as HTMLOutputElement,
+  defaultNormalization: document.getElementById("default-normalization") as HTMLInputElement,
+  defaultTargetLufs: document.getElementById("default-target-lufs") as HTMLInputElement,
+  defaultTargetLufsValue: document.getElementById("default-target-lufs-value") as HTMLOutputElement,
   sitesBody: document.getElementById("sites-body") as HTMLTableSectionElement,
   emptyState: document.getElementById("empty-state") as HTMLElement,
   saveIndicator: document.getElementById("save-indicator") as HTMLElement,
+  capturesList: document.getElementById("captures-list") as HTMLElement,
+  capturesEmpty: document.getElementById("captures-empty") as HTMLElement,
+  diagnosticsList: document.getElementById("diagnostics-list") as HTMLElement,
+  diagnosticsEmpty: document.getElementById("diagnostics-empty") as HTMLElement,
+  copyDiagnosticsBtn: document.getElementById("copy-diagnostics-btn") as HTMLButtonElement,
+  clearDiagnosticsBtn: document.getElementById("clear-diagnostics-btn") as HTMLButtonElement,
 };
 
 let saveIndicatorTimeout: number | undefined;
@@ -104,6 +114,79 @@ async function renderSitesTable(): Promise<void> {
   }
 }
 
+function formatTime(ts: number): string {
+  return new Date(ts).toLocaleTimeString();
+}
+
+async function renderCapturesList(): Promise<void> {
+  const result = await chrome.storage.session.get("activeCaptures");
+  const captures = (result.activeCaptures as Record<number, string> | undefined) ?? {};
+  const entries = Object.entries(captures);
+
+  els.capturesList.innerHTML = "";
+  els.capturesEmpty.hidden = entries.length > 0;
+
+  for (const [tabId, origin] of entries) {
+    const li = document.createElement("li");
+    li.textContent = `${origin} (tab ${tabId})`;
+    els.capturesList.appendChild(li);
+  }
+}
+
+function renderDiagnosticsList(entries: DiagnosticEntry[]): void {
+  els.diagnosticsList.innerHTML = "";
+  els.diagnosticsEmpty.hidden = entries.length > 0;
+
+  for (const entry of [...entries].reverse()) {
+    const li = document.createElement("li");
+
+    const time = document.createElement("span");
+    time.className = "diag-time";
+    time.textContent = formatTime(entry.ts);
+
+    const level = document.createElement("span");
+    level.className = `diag-level diag-level--${entry.level}`;
+    level.textContent = entry.level;
+
+    const message = document.createElement("span");
+    message.className = "diag-message";
+    message.textContent = `[${entry.source}] ${entry.message}`;
+
+    li.append(time, level, message);
+    els.diagnosticsList.appendChild(li);
+  }
+}
+
+async function refreshDiagnostics(): Promise<void> {
+  const entries = await getDiagnostics();
+  renderDiagnosticsList(entries);
+  await renderCapturesList();
+}
+
+function setupDiagnosticsPanel(): void {
+  els.copyDiagnosticsBtn.addEventListener("click", async () => {
+    const entries = await getDiagnostics();
+    const text = formatDiagnosticsAsText(entries);
+    try {
+      await navigator.clipboard.writeText(text || "(empty)");
+      els.copyDiagnosticsBtn.textContent = chrome.i18n.getMessage("diagnosticsCopied");
+      window.setTimeout(() => {
+        els.copyDiagnosticsBtn.textContent = chrome.i18n.getMessage("diagnosticsCopy");
+      }, 1200);
+    } catch {}
+  });
+
+  els.clearDiagnosticsBtn.addEventListener("click", async () => {
+    await clearDiagnostics();
+    await refreshDiagnostics();
+  });
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes.diagnosticLog) void refreshDiagnostics();
+    if (areaName === "session" && changes.activeCaptures) void renderCapturesList();
+  });
+}
+
 function formatDb(value: number): string {
   return chrome.i18n.getMessage("dbSuffix", [`${value > 0 ? "+" : ""}${value}`]);
 }
@@ -120,6 +203,9 @@ async function init(): Promise<void> {
   els.defaultBassValue.textContent = formatDb(global.defaultEq.bass);
   els.defaultMidValue.textContent = formatDb(global.defaultEq.mid);
   els.defaultTrebleValue.textContent = formatDb(global.defaultEq.treble);
+  els.defaultNormalization.checked = global.defaultNormalizationEnabled;
+  els.defaultTargetLufs.value = String(global.defaultTargetLufs);
+  els.defaultTargetLufsValue.textContent = `${global.defaultTargetLufs} LUFS`;
 
   els.defaultGain.addEventListener("input", () => {
     const value = Number(els.defaultGain.value);
@@ -158,6 +244,22 @@ async function init(): Promise<void> {
   els.defaultMid.addEventListener("change", applyDefaultEq);
   els.defaultTreble.addEventListener("change", applyDefaultEq);
 
+  els.defaultNormalization.addEventListener("change", async () => {
+    await setGlobalSettings({ defaultNormalizationEnabled: els.defaultNormalization.checked });
+    flashSaved();
+  });
+
+  els.defaultTargetLufs.addEventListener("input", () => {
+    els.defaultTargetLufsValue.textContent = `${els.defaultTargetLufs.value} LUFS`;
+  });
+
+  els.defaultTargetLufs.addEventListener("change", async () => {
+    await setGlobalSettings({ defaultTargetLufs: Number(els.defaultTargetLufs.value) });
+    flashSaved();
+  });
+
+  setupDiagnosticsPanel();
+  await refreshDiagnostics();
   await renderSitesTable();
 }
 

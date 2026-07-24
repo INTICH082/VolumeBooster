@@ -49,6 +49,17 @@
             <output id="default-treble-value">0 dB</output>
           </span>
         </label>
+        <label class="row">
+          <span data-i18n="optionsDefaultNormalization">Loudness normalization enabled by default</span>
+          <input type="checkbox" id="default-normalization" />
+        </label>
+        <label class="row">
+          <span data-i18n="optionsDefaultTargetLufs">Default target loudness</span>
+          <span class="row__control">
+            <input type="range" id="default-target-lufs" min="-24" max="-6" step="1" value="-16" />
+            <output id="default-target-lufs-value">-16 LUFS</output>
+          </span>
+        </label>
       </section>
 
       <section class="card">
@@ -66,6 +77,19 @@
           </thead>
           <tbody id="sites-body"></tbody>
         </table>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="diagnosticsCard">Diagnostics</h2>
+        <p class="lede" data-i18n="diagnosticsLede">Recent capture events and errors — useful when reporting a problem on a specific site.</p>
+        <p class="empty-state" id="captures-empty" data-i18n="diagnosticsNoCaptures" hidden>No active deep-capture sessions.</p>
+        <ul class="captures-list" id="captures-list"></ul>
+        <p class="empty-state" id="diagnostics-empty" data-i18n="diagnosticsEmptyState" hidden>No events logged yet.</p>
+        <ul class="diagnostics-list" id="diagnostics-list"></ul>
+        <div class="diagnostics-actions">
+          <button type="button" id="copy-diagnostics-btn" class="remove-btn" data-i18n="diagnosticsCopy">Copy</button>
+          <button type="button" id="clear-diagnostics-btn" class="remove-btn" data-i18n="diagnosticsClear">Clear</button>
+        </div>
       </section>
 
       <footer class="page__footer">

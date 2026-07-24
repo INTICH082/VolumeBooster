@@ -27,6 +27,7 @@ function applySettings(booster: AudioBooster, settings: SiteSettings): void {
   booster.setMono(settings.mono);
   booster.setPan(settings.pan);
   void booster.setNoiseGateEnabled(settings.noiseGateEnabled, settings.noiseGateThreshold);
+  void booster.setNormalizationEnabled(settings.normalizationEnabled, settings.targetLufs);
 }
 
 async function startCapture(msg: StartCaptureMessage): Promise<void> {

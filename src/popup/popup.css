@@ -354,6 +354,21 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   accent-color: var(--accent);
 }
 
+.sub-row__value {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  min-width: 32px;
+  text-align: right;
+}
+
+.lufs-readout {
+  margin: -2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
 .preset {
   background: var(--panel);
   border: 1px solid var(--line);

@@ -27,6 +27,10 @@ export interface MeterReading {
   clipping: boolean;
 }
 
+const NORMALIZER_MAX_ADJUST_DB = 12;
+const NORMALIZER_TIME_CONSTANT = 3;
+const SILENCE_MEAN_SQUARE_FLOOR = 1e-7;
+
 export class AudioBooster {
   private ctx: AudioContext;
   private readonly attached = new WeakSet<HTMLMediaElement>();
@@ -38,6 +42,7 @@ export class AudioBooster {
   private noiseGateEnabled = false;
   private noiseGateModuleLoaded = false;
   private readonly panner: StereoPannerNode;
+  private readonly normalizerGain: GainNode;
   private readonly gainNode: GainNode;
   private readonly shaper: WaveShaperNode;
   private readonly compressor: DynamicsCompressorNode;
@@ -50,6 +55,14 @@ export class AudioBooster {
   private limiterEnabled: boolean;
   private meterBuffer: Float32Array<ArrayBuffer>;
   private rewireToken = 0;
+
+  private normalizationEnabled = false;
+  private normalizationModuleLoaded = false;
+  private targetLufs = -16;
+  private currentLufs: number | null = null;
+  private kHighpass: BiquadFilterNode | null = null;
+  private kShelf: BiquadFilterNode | null = null;
+  private loudnessNode: AudioWorkletNode | null = null;
 
   constructor(initialGain: number, limiterEnabled = true, initialEq: EqSettings = DEFAULT_EQ) {
     this.ctx = new AudioContext();
@@ -72,6 +85,9 @@ export class AudioBooster {
     this.eqHigh.gain.value = initialEq.treble;
 
     this.panner = this.ctx.createStereoPanner();
+
+    this.normalizerGain = this.ctx.createGain();
+    this.normalizerGain.gain.value = 1;
 
     this.gainNode = this.ctx.createGain();
     this.gainNode.gain.value = clampGain(initialGain);
@@ -110,11 +126,12 @@ export class AudioBooster {
 
   private rewireChain(): void {
     this.eqHigh.disconnect();
+    this.panner.disconnect();
+    this.normalizerGain.disconnect();
     this.gainNode.disconnect();
     this.shaper.disconnect();
     this.compressor.disconnect();
     this.bypassGain.disconnect();
-    this.panner.disconnect();
     this.analyser.disconnect();
     this.monoSplitter.disconnect();
     this.monoMerger.disconnect();
@@ -126,7 +143,8 @@ export class AudioBooster {
     }
 
     postEq.connect(this.panner);
-    this.panner.connect(this.gainNode);
+    this.panner.connect(this.normalizerGain);
+    this.normalizerGain.connect(this.gainNode);
 
     if (this.limiterEnabled) {
       this.gainNode.connect(this.shaper);
@@ -146,6 +164,10 @@ export class AudioBooster {
       this.monoMerger.connect(this.outputGain);
     } else {
       this.analyser.connect(this.outputGain);
+    }
+
+    if (this.normalizationEnabled && this.kHighpass) {
+      this.eqHigh.connect(this.kHighpass);
     }
   }
 
@@ -219,11 +241,77 @@ export class AudioBooster {
     if (param) param.setValueAtTime(threshold, this.ctx.currentTime);
   }
 
+  async setNormalizationEnabled(enabled: boolean, targetLufs: number): Promise<void> {
+    this.targetLufs = targetLufs;
+
+    if (this.normalizationEnabled === enabled) return;
+
+    if (enabled && !this.loudnessNode) {
+      await this.loadNormalizationModule();
+      this.kHighpass = this.ctx.createBiquadFilter();
+      this.kHighpass.type = "highpass";
+      this.kHighpass.frequency.value = 38;
+      this.kHighpass.Q.value = 0.5;
+
+      this.kShelf = this.ctx.createBiquadFilter();
+      this.kShelf.type = "highshelf";
+      this.kShelf.frequency.value = 1500;
+      this.kShelf.gain.value = 4;
+
+      this.loudnessNode = new AudioWorkletNode(this.ctx, "loudness-meter-processor", {
+        numberOfInputs: 1,
+        numberOfOutputs: 0,
+      });
+      this.loudnessNode.port.onmessage = (event: MessageEvent<{ meanSquare: number }>) => {
+        this.handleLoudnessReading(event.data.meanSquare);
+      };
+
+      this.kHighpass.connect(this.kShelf);
+      this.kShelf.connect(this.loudnessNode);
+    }
+
+    this.normalizationEnabled = enabled;
+    if (!enabled) {
+      this.currentLufs = null;
+      this.normalizerGain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.5);
+    }
+    await this.rewireChainWithFade();
+  }
+
+  setTargetLufs(targetLufs: number): void {
+    this.targetLufs = targetLufs;
+  }
+
+  getCurrentLufs(): number | null {
+    return this.currentLufs;
+  }
+
+  private handleLoudnessReading(meanSquare: number): void {
+    if (meanSquare < SILENCE_MEAN_SQUARE_FLOOR) return;
+
+    const lufs = -0.691 + 10 * Math.log10(meanSquare);
+    this.currentLufs = lufs;
+
+    if (!this.normalizationEnabled) return;
+
+    const diffDb = this.targetLufs - lufs;
+    const clampedDiffDb = Math.max(-NORMALIZER_MAX_ADJUST_DB, Math.min(NORMALIZER_MAX_ADJUST_DB, diffDb));
+    const linearAdjust = Math.pow(10, clampedDiffDb / 20);
+    this.normalizerGain.gain.setTargetAtTime(linearAdjust, this.ctx.currentTime, NORMALIZER_TIME_CONSTANT);
+  }
+
   private async loadNoiseGateModule(): Promise<void> {
     if (this.noiseGateModuleLoaded) return;
     const url = chrome.runtime.getURL("worklet/noise-gate-processor.js");
     await this.ctx.audioWorklet.addModule(url);
     this.noiseGateModuleLoaded = true;
+  }
+
+  private async loadNormalizationModule(): Promise<void> {
+    if (this.normalizationModuleLoaded) return;
+    const url = chrome.runtime.getURL("worklet/loudness-meter-processor.js");
+    await this.ctx.audioWorklet.addModule(url);
+    this.normalizationModuleLoaded = true;
   }
 
   attach(el: HTMLMediaElement): boolean {
@@ -232,6 +320,7 @@ export class AudioBooster {
       const source = this.ctx.createMediaElementSource(el);
       source.connect(this.eqLow);
       this.attached.add(el);
+      el.dataset.soundEnhancerAttached = "true";
       return true;
     } catch (err) {
       console.warn("[SoundEnhancer] Could not attach element via Web Audio:", err);
@@ -274,6 +363,7 @@ export class AudioBooster {
     this.eqHigh.disconnect();
     this.noiseGateNode?.disconnect();
     this.panner.disconnect();
+    this.normalizerGain.disconnect();
     this.gainNode.disconnect();
     this.shaper.disconnect();
     this.compressor.disconnect();
@@ -282,6 +372,9 @@ export class AudioBooster {
     this.monoSplitter.disconnect();
     this.monoMerger.disconnect();
     this.outputGain.disconnect();
+    this.kHighpass?.disconnect();
+    this.kShelf?.disconnect();
+    this.loudnessNode?.disconnect();
     void this.ctx.close();
   }
 }

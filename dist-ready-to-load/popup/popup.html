@@ -84,6 +84,16 @@
           <span data-i18n="monoToggleLabel">Mono (downmix to one channel)</span>
           <input type="checkbox" id="mono-toggle" />
         </label>
+        <label class="option-row">
+          <span data-i18n="normalizationToggleLabel">Loudness normalization (LUFS)</span>
+          <input type="checkbox" id="normalization-toggle" />
+        </label>
+        <div class="sub-row" id="normalization-row" hidden>
+          <span class="sub-row__label" data-i18n="normalizationTarget">Target</span>
+          <input type="range" id="target-lufs" min="-24" max="-6" step="1" value="-16" />
+          <output class="sub-row__value" id="target-lufs-value">-16</output>
+        </div>
+        <p class="lufs-readout" id="lufs-readout" hidden></p>
         <p class="clip-warning" id="clip-warning" data-i18n="clipWarning" role="status" hidden>
           ⚠ Signal is clipping — enable the limiter or lower the boost
         </p>

@@ -113,6 +113,45 @@
   "monoToggleLabel": {
     "message": "Mono (downmix to one channel)"
   },
+  "normalizationToggleLabel": {
+    "message": "Loudness normalization (LUFS)"
+  },
+  "normalizationTarget": {
+    "message": "Target"
+  },
+  "lufsReadout": {
+    "message": "Loudness: $VALUE$ LUFS",
+    "placeholders": {
+      "value": { "content": "$1" }
+    }
+  },
+  "optionsDefaultNormalization": {
+    "message": "Loudness normalization enabled by default"
+  },
+  "optionsDefaultTargetLufs": {
+    "message": "Default target loudness"
+  },
+  "diagnosticsCard": {
+    "message": "Diagnostics"
+  },
+  "diagnosticsLede": {
+    "message": "Recent capture events and errors — useful when reporting a problem on a specific site."
+  },
+  "diagnosticsNoCaptures": {
+    "message": "No active deep-capture sessions."
+  },
+  "diagnosticsEmptyState": {
+    "message": "No events logged yet."
+  },
+  "diagnosticsCopy": {
+    "message": "Copy"
+  },
+  "diagnosticsClear": {
+    "message": "Clear"
+  },
+  "diagnosticsCopied": {
+    "message": "Copied"
+  },
   "clipWarning": {
     "message": "⚠ Signal is clipping — enable the limiter or lower the boost"
   },

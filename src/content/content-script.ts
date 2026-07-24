@@ -33,6 +33,9 @@ function ensureBooster(settings: SiteSettings): AudioBooster {
     if (settings.noiseGateEnabled) {
       void booster.setNoiseGateEnabled(true, settings.noiseGateThreshold);
     }
+    if (settings.normalizationEnabled) {
+      void booster.setNormalizationEnabled(true, settings.targetLufs);
+    }
   }
   return booster;
 }
@@ -98,6 +101,7 @@ function startMeterReporting(): void {
       peak: reading.peak,
       rms: reading.rms,
       clipping: reading.clipping,
+      lufs: booster.getCurrentLufs(),
     }).catch(() => {});
   }, 200);
 }
@@ -177,6 +181,11 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       booster?.setPan(message.pan);
       return false;
     }
+    case "SET_NORMALIZATION": {
+      if (message.origin !== tabOrigin) return false;
+      void booster?.setNormalizationEnabled(message.enabled, message.targetLufs);
+      return false;
+    }
     case "APPLY_SETTINGS": {
       if (message.origin !== tabOrigin) return false;
       const s = message.settings;
@@ -186,6 +195,7 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       booster?.setMono(s.mono);
       booster?.setPan(s.pan);
       void booster?.setNoiseGateEnabled(s.noiseGateEnabled, s.noiseGateThreshold);
+      void booster?.setNormalizationEnabled(s.normalizationEnabled, s.targetLufs);
       return false;
     }
     case "SET_ENABLED": {
