@@ -43,6 +43,21 @@ typecheck` проверяет и `tests/`), но ни разу не запуск
 вести себя иначе в headless-режиме) — обычная ситуация для новых e2e-тестов,
 считайте первый прогон отладочным.
 
+## Исправленные баги (обнаружены на реальном прогоне)
+
+- **3 теста падали** (`options-page.spec.ts`, `settings-persistence.spec.ts`
+  ×2), потому что тесты читали `chrome.storage.local`, а расширение реально
+  пишет в `chrome.storage.sync` (`storage.ts`: `chrome.storage.sync ??
+  chrome.storage.local` — в настоящем Chrome `sync` всегда доступен, даже
+  без входа в аккаунт, так что `local` там просто никогда не используется).
+  Баг был в тестах, не в расширении. Исправлено.
+- **VS Code показывал ошибки типов** (`Cannot find name 'node:path'`,
+  `Property 'dirname' does not exist on type 'ImportMeta'`) для файлов в
+  `tests/` — VS Code находит tsconfig по ближайшей папке вверх по дереву, а
+  корневой `tsconfig.json` не знает про Node.js и не включает `tests/`.
+  Конфиг для тестов перенесён в `tests/tsconfig.json` (был
+  `tsconfig.tests.json` в корне) — теперь находится автоматически.
+
 ## CI
 
 Для GitHub Actions понадобится headed-совместимое окружение (Xvfb) или

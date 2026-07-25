@@ -46,7 +46,7 @@ test.describe("settings persistence and content script attachment", () => {
 
     const origin = new URL(server.url).origin;
     const stored = await popupPage.evaluate(async (siteOrigin) => {
-      const result = await chrome.storage.local.get(`site:${siteOrigin}`);
+      const result = await chrome.storage.sync.get(`site:${siteOrigin}`);
       return result[`site:${siteOrigin}`];
     }, origin);
 
@@ -75,7 +75,7 @@ test.describe("settings persistence and content script attachment", () => {
 
     const origin = new URL(server.url).origin;
     const stored = await popupPage.evaluate(async (siteOrigin) => {
-      const result = await chrome.storage.local.get(`site:${siteOrigin}`);
+      const result = await chrome.storage.sync.get(`site:${siteOrigin}`);
       return result[`site:${siteOrigin}`];
     }, origin);
 

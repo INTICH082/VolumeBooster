@@ -11,7 +11,7 @@ test.describe("options page", () => {
     await page.waitForTimeout(300);
 
     const stored = await page.evaluate(async () => {
-      const result = await chrome.storage.local.get("global");
+      const result = await chrome.storage.sync.get("global");
       return result.global;
     });
 

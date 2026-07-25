@@ -9,7 +9,7 @@
     "build": "npm run clean && node scripts/build.mjs && node scripts/copy-static.mjs",
     "watch": "node scripts/build.mjs --watch",
     "package": "npm run build && node scripts/package-zip.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit --project tsconfig.tests.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit --project tests/tsconfig.json",
     "test": "npm run build && playwright test",
     "test:headed": "npm run build && playwright test --headed"
   },
