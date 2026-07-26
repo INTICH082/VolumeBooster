@@ -52,6 +52,7 @@ const els = {
   originLabel: document.getElementById("origin-label") as HTMLElement,
   captureNote: document.getElementById("capture-note") as HTMLElement,
   forceCaptureBtn: document.getElementById("force-capture-btn") as HTMLButtonElement,
+  forceCaptureBtnLabel: document.getElementById("force-capture-btn-label") as HTMLElement,
   captureError: document.getElementById("capture-error") as HTMLElement,
   gainSlider: document.getElementById("gain-slider") as HTMLInputElement,
   gainPercent: document.getElementById("gain-percent") as HTMLElement,
@@ -62,6 +63,11 @@ const els = {
   eqBassValue: document.getElementById("eq-bass-value") as HTMLOutputElement,
   eqMidValue: document.getElementById("eq-mid-value") as HTMLOutputElement,
   eqTrebleValue: document.getElementById("eq-treble-value") as HTMLOutputElement,
+  eqCurveLine: document.getElementById("eq-curve-line") as unknown as SVGPathElement,
+  eqCurveFill: document.getElementById("eq-curve-fill") as unknown as SVGPathElement,
+  eqDotBass: document.getElementById("eq-dot-bass") as unknown as SVGCircleElement,
+  eqDotMid: document.getElementById("eq-dot-mid") as unknown as SVGCircleElement,
+  eqDotTreble: document.getElementById("eq-dot-treble") as unknown as SVGCircleElement,
   meterBars: document.getElementById("meter-bars") as HTMLElement,
   clipWarning: document.getElementById("clip-warning") as HTMLElement,
   optionsLink: document.getElementById("options-link") as HTMLButtonElement,
@@ -116,6 +122,21 @@ function updateGainReadout(gain: number): void {
   els.gainDb.textContent = Number.isFinite(db) ? `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB` : "-∞ dB";
 }
 
+function updateEqCurve(eq: { bass: number; mid: number; treble: number }): void {
+  const cy = 28;
+  const scale = 1.5;
+  const yB = cy - eq.bass * scale;
+  const yM = cy - eq.mid * scale;
+  const yT = cy - eq.treble * scale;
+
+  const line = `M0,${cy} Q36,${yB} 88,${(yB + yM) / 2} Q140,${yM} 192,${(yM + yT) / 2} Q244,${yT} 280,${cy}`;
+  els.eqCurveLine.setAttribute("d", line);
+  els.eqCurveFill.setAttribute("d", `${line} L280,${cy} L0,${cy} Z`);
+  els.eqDotBass.setAttribute("cy", String(yB));
+  els.eqDotMid.setAttribute("cy", String(yM));
+  els.eqDotTreble.setAttribute("cy", String(yT));
+}
+
 function updateEqReadout(eq: { bass: number; mid: number; treble: number }): void {
   els.eqBass.value = String(eq.bass);
   els.eqMid.value = String(eq.mid);
@@ -123,6 +144,7 @@ function updateEqReadout(eq: { bass: number; mid: number; treble: number }): voi
   els.eqBassValue.textContent = formatDb(eq.bass);
   els.eqMidValue.textContent = formatDb(eq.mid);
   els.eqTrebleValue.textContent = formatDb(eq.treble);
+  updateEqCurve(eq);
 }
 
 function formatDb(value: number): string {
@@ -231,7 +253,7 @@ async function refreshCaptureActiveLabel(): Promise<void> {
       tabId: activeTabId,
     } satisfies ExtensionMessage)) as ExtensionMessage | undefined;
     if (result?.type === "CAPTURE_ACTIVE_RESPONSE") {
-      els.forceCaptureBtn.textContent = chrome.i18n.getMessage(
+      els.forceCaptureBtnLabel.textContent = chrome.i18n.getMessage(
         result.active ? "forceCaptureBtnActive" : "forceCaptureBtnIdle",
       );
       els.forceCaptureBtn.disabled = result.active;
