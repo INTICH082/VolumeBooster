@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import { startTestServer } from "./helpers/local-server";
+import { openPopupOnActiveTab } from "./helpers/popup";
 
 test.describe("settings persistence and content script attachment", () => {
   let server: Awaited<ReturnType<typeof startTestServer>>;
@@ -34,10 +35,7 @@ test.describe("settings persistence and content script attachment", () => {
       { timeout: 10000 },
     );
 
-    const popupPage = await context.newPage();
-    await popupPage.goto(`chrome-extension://${extensionId}/popup/popup.html`);
-    await contentPage.bringToFront();
-    await popupPage.waitForTimeout(300);
+    const popupPage = await openPopupOnActiveTab(context, extensionId, contentPage);
 
     const slider = popupPage.locator("#gain-slider");
     await slider.fill("2.5");
@@ -65,10 +63,7 @@ test.describe("settings persistence and content script attachment", () => {
       { timeout: 10000 },
     );
 
-    const popupPage = await context.newPage();
-    await popupPage.goto(`chrome-extension://${extensionId}/popup/popup.html`);
-    await contentPage.bringToFront();
-    await popupPage.waitForTimeout(300);
+    const popupPage = await openPopupOnActiveTab(context, extensionId, contentPage);
 
     await popupPage.locator('.preset[data-preset="bass"]').click();
     await popupPage.waitForTimeout(300);
