@@ -2,7 +2,7 @@ class NoiseGateProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
       { name: "threshold", defaultValue: 0.02, minValue: 0.0001, maxValue: 1, automationRate: "k-rate" },
-      { name: "floor", defaultValue: 0.12, minValue: 0, maxValue: 1, automationRate: "k-rate" },
+      { name: "floor", defaultValue: 0.22, minValue: 0, maxValue: 1, automationRate: "k-rate" },
     ];
   }
 

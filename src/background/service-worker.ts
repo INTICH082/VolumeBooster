@@ -132,11 +132,25 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+async function maybeRecoverDeepCapture(tabId: number, origin: string): Promise<void> {
+  if (await isCaptureActive(tabId)) return;
+  try {
+    const response = (await chrome.tabs.sendMessage(tabId, {
+      type: "GET_STATE",
+      origin,
+    } satisfies ExtensionMessage)) as ExtensionMessage | undefined;
+    if (response?.type === "STATE_RESPONSE" && response.usingDeepCapture) {
+      await startTabCaptureFallback(tabId, origin);
+    }
+  } catch {}
+}
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "reset-gain" || !tab?.id || !tab.url) return;
   const origin = originFromUrl(tab.url);
   const settings = await getSiteSettings(origin);
   await applySettingsToTab(tab.id, origin, { ...settings, gain: 1 });
+  await maybeRecoverDeepCapture(tab.id, origin);
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
@@ -150,6 +164,7 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (command === "decrease-gain") nextGain = Math.max(0, settings.gain - 0.25);
 
   await applySettingsToTab(tab.id, origin, { ...settings, gain: nextGain });
+  await maybeRecoverDeepCapture(tab.id, origin);
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {

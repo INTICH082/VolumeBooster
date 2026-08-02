@@ -27,9 +27,9 @@ export interface MeterReading {
   clipping: boolean;
 }
 
-const NORMALIZER_MAX_ADJUST_DB = 12;
-const NORMALIZER_TIME_CONSTANT = 3;
-const SILENCE_MEAN_SQUARE_FLOOR = 1e-7;
+const NORMALIZER_MAX_ADJUST_DB = 6;
+const NORMALIZER_TIME_CONSTANT = 5;
+const SILENCE_MEAN_SQUARE_FLOOR = 1e-5;
 
 export class AudioBooster {
   private ctx: AudioContext;
@@ -97,11 +97,11 @@ export class AudioBooster {
     this.shaper.oversample = "4x";
 
     this.compressor = this.ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -4;
-    this.compressor.knee.value = 6;
-    this.compressor.ratio.value = 6;
+    this.compressor.threshold.value = -3;
+    this.compressor.knee.value = 9;
+    this.compressor.ratio.value = 5;
     this.compressor.attack.value = 0.01;
-    this.compressor.release.value = 0.25;
+    this.compressor.release.value = 0.3;
 
     this.bypassGain = this.ctx.createGain();
     this.bypassGain.gain.value = 1;

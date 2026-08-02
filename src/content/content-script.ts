@@ -22,7 +22,26 @@ async function resolveTabOrigin(): Promise<void> {
 }
 
 function findMediaElements(): HTMLMediaElement[] {
-  return Array.from(document.querySelectorAll("audio, video"));
+  const found: HTMLMediaElement[] = [];
+  const visited = new Set<Element | ShadowRoot>();
+
+  function walk(root: Element | ShadowRoot | Document): void {
+    if (root instanceof Element || root instanceof ShadowRoot) {
+      if (visited.has(root)) return;
+      visited.add(root);
+    }
+
+    root.querySelectorAll("audio, video").forEach((el) => {
+      found.push(el as HTMLMediaElement);
+    });
+
+    root.querySelectorAll("*").forEach((el) => {
+      if (el.shadowRoot) walk(el.shadowRoot);
+    });
+  }
+
+  walk(document);
+  return found;
 }
 
 function ensureBooster(settings: SiteSettings): AudioBooster {
@@ -63,16 +82,53 @@ async function attachAll(settings: SiteSettings): Promise<void> {
       origin: tabOrigin,
       elementCount: attachedCount,
     }).catch(() => {});
+    scheduleSilentFailureCheck(instance, elements);
   }
 
   const cannotAttachAnything = attachFailures > 0 && attachedCount === 0 && elements.length > 0;
   if (cannotAttachAnything) {
-    usingDeepCapture = true;
-    if (!hintSent) {
-      hintSent = true;
-      chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
-    }
+    triggerDeepCaptureHint();
   }
+}
+
+function triggerDeepCaptureHint(): void {
+  usingDeepCapture = true;
+  if (hintSent) return;
+  hintSent = true;
+  chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
+}
+
+let silentCheckScheduled = false;
+
+function scheduleSilentFailureCheck(instance: AudioBooster, elements: HTMLMediaElement[]): void {
+  if (silentCheckScheduled || hintSent) return;
+  silentCheckScheduled = true;
+
+  const samples: number[] = [];
+  const sampleCount = 6;
+  const intervalMs = 400;
+
+  const poll = window.setInterval(() => {
+    const anyPlaying = elements.some((el) => !el.paused && !el.ended && el.readyState >= 2);
+    if (anyPlaying) {
+      samples.push(instance.readMeter().rms);
+    }
+
+    if (samples.length >= sampleCount) {
+      window.clearInterval(poll);
+      const peakOfSamples = Math.max(0, ...samples);
+      if (samples.length >= 3 && peakOfSamples < 0.0005) {
+        triggerDeepCaptureHint();
+      } else if (samples.length < 3) {
+        silentCheckScheduled = false;
+      }
+    }
+  }, intervalMs);
+
+  window.setTimeout(() => {
+    window.clearInterval(poll);
+    if (samples.length < 3) silentCheckScheduled = false;
+  }, sampleCount * intervalMs + 2000);
 }
 
 let gestureResumeArmed = false;
