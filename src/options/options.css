@@ -61,6 +61,17 @@ h1 {
   font-weight: 600;
 }
 
+.card__header-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card__header-row h2 {
+  margin: 0 0 14px;
+}
+
 .row {
   display: flex;
   align-items: center;

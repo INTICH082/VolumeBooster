@@ -113,6 +113,9 @@
   "monoToggleLabel": {
     "message": "Mono (downmix to one channel)"
   },
+  "balanceLabel": {
+    "message": "Balance"
+  },
   "normalizationToggleLabel": {
     "message": "Loudness normalization (LUFS)"
   },
@@ -193,6 +196,27 @@
   },
   "optionsSitesCard": {
     "message": "Sites with saved boost levels"
+  },
+  "optionsResetAll": {
+    "message": "Reset all"
+  },
+  "optionsResetAllConfirm": {
+    "message": "Reset boost settings for all sites? This cannot be undone."
+  },
+  "incognitoCard": {
+    "message": "Incognito mode"
+  },
+  "incognitoChecking": {
+    "message": "Checking status…"
+  },
+  "incognitoEnabled": {
+    "message": "✓ Allowed in incognito windows"
+  },
+  "incognitoDisabled": {
+    "message": "✗ Not allowed in incognito windows yet"
+  },
+  "incognitoHint": {
+    "message": "Disabled by default for every extension, for privacy — Chrome never turns this on automatically. To enable: chrome://extensions → Sound Enhancer → Details → \"Allow in Incognito\"."
   },
   "optionsEmptyState": {
     "message": "No sites with modified boost yet."

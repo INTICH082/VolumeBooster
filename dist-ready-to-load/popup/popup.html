@@ -95,6 +95,11 @@
           <span><i class="opt-icon opt-icon--mono" aria-hidden="true"></i><span data-i18n="monoToggleLabel">Mono (downmix to one channel)</span></span>
           <input type="checkbox" id="mono-toggle" />
         </label>
+        <div class="sub-row">
+          <span class="sub-row__label"><i class="opt-icon opt-icon--balance" aria-hidden="true"></i><span data-i18n="balanceLabel">Balance</span></span>
+          <input type="range" id="pan-slider" min="-1" max="1" step="0.05" value="0" data-i18n-aria-label="balanceLabel" aria-label="Balance" />
+          <output class="sub-row__value" id="pan-value">C</output>
+        </div>
         <label class="option-row">
           <span><i class="opt-icon opt-icon--normalize" aria-hidden="true"></i><span data-i18n="normalizationToggleLabel">Loudness normalization (LUFS)</span></span>
           <input type="checkbox" id="normalization-toggle" />

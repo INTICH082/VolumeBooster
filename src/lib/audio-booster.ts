@@ -334,6 +334,12 @@ export class AudioBooster {
     }
   }
 
+  async suspend(): Promise<void> {
+    if (this.ctx.state === "running") {
+      await this.ctx.suspend();
+    }
+  }
+
   setGain(value: number): void {
     const clamped = clampGain(value);
     this.gainNode.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.04);

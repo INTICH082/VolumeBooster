@@ -82,7 +82,6 @@ async function attachAll(settings: SiteSettings): Promise<void> {
       origin: tabOrigin,
       elementCount: attachedCount,
     }).catch(() => {});
-    scheduleSilentFailureCheck(instance, elements);
   }
 
   const cannotAttachAnything = attachFailures > 0 && attachedCount === 0 && elements.length > 0;
@@ -96,39 +95,6 @@ function triggerDeepCaptureHint(): void {
   if (hintSent) return;
   hintSent = true;
   chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
-}
-
-let silentCheckScheduled = false;
-
-function scheduleSilentFailureCheck(instance: AudioBooster, elements: HTMLMediaElement[]): void {
-  if (silentCheckScheduled || hintSent) return;
-  silentCheckScheduled = true;
-
-  const samples: number[] = [];
-  const sampleCount = 6;
-  const intervalMs = 400;
-
-  const poll = window.setInterval(() => {
-    const anyPlaying = elements.some((el) => !el.paused && !el.ended && el.readyState >= 2);
-    if (anyPlaying) {
-      samples.push(instance.readMeter().rms);
-    }
-
-    if (samples.length >= sampleCount) {
-      window.clearInterval(poll);
-      const peakOfSamples = Math.max(0, ...samples);
-      if (samples.length >= 3 && peakOfSamples < 0.0005) {
-        triggerDeepCaptureHint();
-      } else if (samples.length < 3) {
-        silentCheckScheduled = false;
-      }
-    }
-  }, intervalMs);
-
-  window.setTimeout(() => {
-    window.clearInterval(poll);
-    if (samples.length < 3) silentCheckScheduled = false;
-  }, sampleCount * intervalMs + 2000);
 }
 
 let gestureResumeArmed = false;
@@ -169,6 +135,37 @@ function stopMeterReporting(): void {
   }
 }
 
+const IDLE_SUSPEND_TICKS = 6;
+const IDLE_CHECK_INTERVAL_MS = 5000;
+let idleTicks = 0;
+let isSuspended = false;
+let idleWatcherInterval: number | undefined;
+
+function startIdleWatcher(): void {
+  if (idleWatcherInterval !== undefined) return;
+  idleWatcherInterval = window.setInterval(() => {
+    if (!booster || !currentEnabled) return;
+
+    const anyPlaying = findMediaElements().some((el) => !el.paused && !el.ended);
+    if (anyPlaying) {
+      idleTicks = 0;
+      if (isSuspended) {
+        isSuspended = false;
+        void booster.resume();
+        startMeterReporting();
+      }
+      return;
+    }
+
+    idleTicks++;
+    if (idleTicks >= IDLE_SUSPEND_TICKS && !isSuspended) {
+      isSuspended = true;
+      void booster.suspend();
+      stopMeterReporting();
+    }
+  }, IDLE_CHECK_INTERVAL_MS);
+}
+
 let mutationDebounceTimer: number | undefined;
 
 function scheduleAttachOnMutation(): void {
@@ -180,6 +177,7 @@ function scheduleAttachOnMutation(): void {
   }, 250);
 }
 
+
 async function init(): Promise<void> {
   await resolveTabOrigin();
 
@@ -189,6 +187,7 @@ async function init(): Promise<void> {
   if (currentEnabled) {
     await attachAll(settings);
     startMeterReporting();
+    startIdleWatcher();
   }
 
   const observer = new MutationObserver(scheduleAttachOnMutation);
@@ -261,6 +260,7 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
         void getSiteSettings(tabOrigin).then((s) => {
           void attachAll(s);
           startMeterReporting();
+          startIdleWatcher();
         });
       } else {
         booster?.setGain(1);

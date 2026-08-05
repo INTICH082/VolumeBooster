@@ -64,7 +64,18 @@
       </section>
 
       <section class="card">
-        <h2 data-i18n="optionsSitesCard">Sites with saved boost levels</h2>
+        <h2 data-i18n="incognitoCard">Incognito mode</h2>
+        <p class="lede" id="incognito-status" data-i18n="incognitoChecking">Checking status…</p>
+        <p class="lede" data-i18n="incognitoHint">
+          Disabled by default for every extension, for privacy — Chrome never turns this on automatically. To enable: chrome://extensions → Sound Enhancer → Details → "Allow in Incognito".
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card__header-row">
+          <h2 data-i18n="optionsSitesCard">Sites with saved boost levels</h2>
+          <button type="button" id="reset-all-btn" class="remove-btn" data-i18n="optionsResetAll" hidden>Reset all</button>
+        </div>
         <p class="empty-state" id="empty-state" data-i18n="optionsEmptyState" hidden>No sites with modified boost yet.</p>
         <table class="sites-table" id="sites-table">
           <thead>

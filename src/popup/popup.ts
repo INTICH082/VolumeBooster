@@ -44,6 +44,8 @@ const els = {
   noiseGateRow: document.getElementById("noise-gate-row") as HTMLElement,
   noiseGateThreshold: document.getElementById("noise-gate-threshold") as HTMLInputElement,
   monoToggle: document.getElementById("mono-toggle") as HTMLInputElement,
+  panSlider: document.getElementById("pan-slider") as HTMLInputElement,
+  panValue: document.getElementById("pan-value") as HTMLOutputElement,
   normalizationToggle: document.getElementById("normalization-toggle") as HTMLInputElement,
   normalizationRow: document.getElementById("normalization-row") as HTMLElement,
   targetLufs: document.getElementById("target-lufs") as HTMLInputElement,
@@ -149,6 +151,16 @@ function updateEqReadout(eq: { bass: number; mid: number; treble: number }): voi
 
 function formatDb(value: number): string {
   return `${value > 0 ? "+" : ""}${value}`;
+}
+
+function updatePanReadout(pan: number): void {
+  els.panSlider.value = String(pan);
+  if (Math.abs(pan) < 0.03) {
+    els.panValue.textContent = "C";
+  } else {
+    const percent = Math.round(Math.abs(pan) * 100);
+    els.panValue.textContent = `${pan < 0 ? "L" : "R"} ${percent}%`;
+  }
 }
 
 function updateActivePresetHighlight(settings: SiteSettings): void {
@@ -322,6 +334,8 @@ async function init(): Promise<void> {
   els.enabledToggle.checked = settings.enabled;
   els.limiterToggle.checked = settings.limiterEnabled;
   els.monoToggle.checked = settings.mono;
+  els.panSlider.value = String(settings.pan);
+  updatePanReadout(settings.pan);
   els.noiseGateToggle.checked = settings.noiseGateEnabled;
   els.noiseGateRow.hidden = !settings.noiseGateEnabled;
   els.noiseGateThreshold.value = String(settings.noiseGateThreshold);
@@ -388,6 +402,13 @@ async function init(): Promise<void> {
     await syncSettings(updated);
   });
 
+  els.panSlider.addEventListener("input", async () => {
+    const pan = Number(els.panSlider.value);
+    updatePanReadout(pan);
+    const updated = await setSiteSettings(origin, { pan });
+    await syncSettings(updated);
+  });
+
   els.normalizationToggle.addEventListener("change", async () => {
     const enabled = els.normalizationToggle.checked;
     els.normalizationRow.hidden = !enabled;
@@ -424,6 +445,7 @@ function setControlsDisabled(disabled: boolean): void {
   els.noiseGateToggle.disabled = disabled;
   els.noiseGateThreshold.disabled = disabled;
   els.monoToggle.disabled = disabled;
+  els.panSlider.disabled = disabled;
   els.normalizationToggle.disabled = disabled;
   els.targetLufs.disabled = disabled;
   els.eqBass.disabled = disabled;

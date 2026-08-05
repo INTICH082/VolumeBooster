@@ -33,6 +33,8 @@ const els = {
   defaultTargetLufsValue: document.getElementById("default-target-lufs-value") as HTMLOutputElement,
   sitesBody: document.getElementById("sites-body") as HTMLTableSectionElement,
   emptyState: document.getElementById("empty-state") as HTMLElement,
+  resetAllBtn: document.getElementById("reset-all-btn") as HTMLButtonElement,
+  incognitoStatus: document.getElementById("incognito-status") as HTMLElement,
   saveIndicator: document.getElementById("save-indicator") as HTMLElement,
   capturesList: document.getElementById("captures-list") as HTMLElement,
   capturesEmpty: document.getElementById("captures-empty") as HTMLElement,
@@ -79,6 +81,7 @@ async function renderSitesTable(): Promise<void> {
 
   els.sitesBody.innerHTML = "";
   els.emptyState.hidden = entries.length > 0;
+  els.resetAllBtn.hidden = entries.length === 0;
 
   for (const [origin, settings] of entries.sort(([a], [b]) => a.localeCompare(b))) {
     const tr = document.createElement("tr");
@@ -258,9 +261,28 @@ async function init(): Promise<void> {
     flashSaved();
   });
 
+  els.resetAllBtn.addEventListener("click", async () => {
+    const confirmed = window.confirm(chrome.i18n.getMessage("optionsResetAllConfirm"));
+    if (!confirmed) return;
+    const all = await getAllSiteSettings();
+    await Promise.all(Object.keys(all).map((origin) => removeSiteSettings(origin)));
+    await renderSitesTable();
+    flashSaved();
+  });
+
+  void checkIncognitoStatus();
+
   setupDiagnosticsPanel();
   await refreshDiagnostics();
   await renderSitesTable();
+}
+
+async function checkIncognitoStatus(): Promise<void> {
+  chrome.extension.isAllowedIncognitoAccess((allowed) => {
+    els.incognitoStatus.textContent = chrome.i18n.getMessage(
+      allowed ? "incognitoEnabled" : "incognitoDisabled",
+    );
+  });
 }
 
 void init();

@@ -113,6 +113,9 @@
   "monoToggleLabel": {
     "message": "Моно (свести в один канал)"
   },
+  "balanceLabel": {
+    "message": "Баланс"
+  },
   "normalizationToggleLabel": {
     "message": "Нормализация громкости (LUFS)"
   },
@@ -193,6 +196,27 @@
   },
   "optionsSitesCard": {
     "message": "Сайты с сохранённым усилением"
+  },
+  "optionsResetAll": {
+    "message": "Сбросить всё"
+  },
+  "optionsResetAllConfirm": {
+    "message": "Сбросить настройки усиления для всех сайтов? Это необратимо."
+  },
+  "incognitoCard": {
+    "message": "Режим инкогнито"
+  },
+  "incognitoChecking": {
+    "message": "Проверяю статус…"
+  },
+  "incognitoEnabled": {
+    "message": "✓ Разрешено в окнах инкогнито"
+  },
+  "incognitoDisabled": {
+    "message": "✗ Пока не разрешено в окнах инкогнито"
+  },
+  "incognitoHint": {
+    "message": "Отключено по умолчанию у любого расширения — в целях приватности Chrome никогда не включает это сам. Чтобы включить: chrome://extensions → Sound Enhancer → Подробнее → «Разрешить в режиме инкогнито»."
   },
   "optionsEmptyState": {
     "message": "Пока нет ни одного сайта с изменённым усилением."
