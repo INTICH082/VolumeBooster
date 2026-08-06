@@ -39,6 +39,9 @@ applyI18n();
 
 const els = {
   enabledToggle: document.getElementById("enabled-toggle") as HTMLInputElement,
+  statusDot: document.getElementById("status-dot") as HTMLElement,
+  eqDetails: document.getElementById("eq-details") as HTMLDetailsElement,
+  effectsDetails: document.getElementById("effects-details") as HTMLDetailsElement,
   limiterToggle: document.getElementById("limiter-toggle") as HTMLInputElement,
   noiseGateToggle: document.getElementById("noise-gate-toggle") as HTMLInputElement,
   noiseGateRow: document.getElementById("noise-gate-row") as HTMLElement,
@@ -96,7 +99,7 @@ function renderMeter(rms: number, clipping: boolean, lufs: number | null): void 
     const bar = bars[i] as HTMLElement;
     const isActive = i < activeCount;
     const ratio = i / METER_BAR_COUNT;
-    bar.style.height = isActive ? `${8 + ratio * 26}px` : "3px";
+    bar.style.height = isActive ? `${2 + ratio * 14}px` : "2px";
     bar.style.background = !isActive
       ? "var(--line)"
       : ratio > 0.82
@@ -151,6 +154,10 @@ function updateEqReadout(eq: { bass: number; mid: number; treble: number }): voi
 
 function formatDb(value: number): string {
   return `${value > 0 ? "+" : ""}${value}`;
+}
+
+function updateStatusDot(enabled: boolean): void {
+  els.statusDot.classList.toggle("is-off", !enabled);
 }
 
 function updatePanReadout(pan: number): void {
@@ -347,6 +354,20 @@ async function init(): Promise<void> {
   updateEqReadout(settings.eq);
   updateActivePresetHighlight(settings);
   setControlsDisabled(!settings.enabled);
+  updateStatusDot(settings.enabled);
+
+  if (settings.eq.bass !== 0 || settings.eq.mid !== 0 || settings.eq.treble !== 0) {
+    els.eqDetails.open = true;
+  }
+  if (
+    !settings.limiterEnabled ||
+    settings.noiseGateEnabled ||
+    settings.mono ||
+    settings.pan !== 0 ||
+    settings.normalizationEnabled
+  ) {
+    els.effectsDetails.open = true;
+  }
 
   void checkDeepCaptureStatus();
 
@@ -369,6 +390,7 @@ async function init(): Promise<void> {
   els.enabledToggle.addEventListener("change", async () => {
     const enabled = els.enabledToggle.checked;
     setControlsDisabled(!enabled);
+    updateStatusDot(enabled);
     await setSiteSettings(origin, { enabled });
     await sendToActiveTab({ type: "SET_ENABLED", origin, enabled });
     if (!enabled && activeTabId !== null) {
@@ -458,6 +480,7 @@ function disableControls(): void {
   setControlsDisabled(true);
   els.enabledToggle.disabled = true;
   els.forceCaptureBtn.hidden = true;
+  updateStatusDot(false);
 }
 
 void init();

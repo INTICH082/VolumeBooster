@@ -59,6 +59,15 @@
   "equalizerTitle": {
     "message": "Эквалайзер"
   },
+  "siteAudioLabel": {
+    "message": "Звук сайта"
+  },
+  "effectsTitle": {
+    "message": "Эффекты"
+  },
+  "footerTagline": {
+    "message": "Для лучшего звучания."
+  },
   "eqBass": {
     "message": "Бас"
   },

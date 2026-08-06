@@ -59,6 +59,15 @@
   "equalizerTitle": {
     "message": "Equalizer"
   },
+  "siteAudioLabel": {
+    "message": "Site audio"
+  },
+  "effectsTitle": {
+    "message": "Effects"
+  },
+  "footerTagline": {
+    "message": "Made for better sound."
+  },
   "eqBass": {
     "message": "Bass"
   },
