@@ -1,15 +1,15 @@
 :root {
-  --bg: #17181c;
-  --panel: #1f2126;
-  --panel-raised: #26282f;
-  --line: #33353c;
-  --text: #eceef1;
-  --text-dim: #8b8e97;
-  --accent: #c97a3d;
-  --accent-soft: rgba(201, 122, 61, 0.18);
-  --safe: #4fb6a8;
-  --hot: #d9564a;
-  --focus: #e8a468;
+  --bg: #fafbfc;
+  --panel: #ffffff;
+  --panel-raised: #f6f8fb;
+  --line: #e8ebf1;
+  --text: #171a21;
+  --text-dim: #67707e;
+  --accent: #2e67e0;
+  --accent-soft: #eaf1fd;
+  --safe: #1fb876;
+  --hot: #e0413d;
+  --focus: #2e67e0;
 
   --font-ui: -apple-system, "Segoe UI", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, monospace;
@@ -232,7 +232,7 @@ input[type="checkbox"] {
 
 .diag-level--info {
   color: var(--safe);
-  background: rgba(79, 182, 168, 0.12);
+  background: rgba(31, 184, 118, 0.12);
 }
 
 .diag-level--warn {
@@ -242,7 +242,7 @@ input[type="checkbox"] {
 
 .diag-level--error {
   color: var(--hot);
-  background: rgba(217, 86, 74, 0.12);
+  background: rgba(224, 65, 61, 0.1);
 }
 
 .diag-message {

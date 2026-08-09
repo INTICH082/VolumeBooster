@@ -1,5 +1,6 @@
 import { AudioBooster } from "../lib/audio-booster";
 import type { SiteSettings } from "../lib/types";
+import { logDiagnostic } from "../lib/diagnostics";
 
 interface StartCaptureMessage {
   type: "START_OFFSCREEN_CAPTURE";
@@ -43,6 +44,16 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
     video: false,
   });
 
+  const audioTracks = stream.getAudioTracks();
+  await logDiagnostic(
+    "offscreen",
+    audioTracks.length > 0 ? "info" : "error",
+    `getUserMedia returned ${audioTracks.length} audio track(s) for tab ${msg.tabId}` +
+      (audioTracks.length > 0
+        ? `; track[0] enabled=${audioTracks[0]?.enabled} muted=${audioTracks[0]?.muted} readyState=${audioTracks[0]?.readyState}`
+        : ""),
+  );
+
   const booster = new AudioBooster(msg.settings.gain, msg.settings.limiterEnabled, msg.settings.eq);
   await booster.resume();
   applySettings(booster, msg.settings);
@@ -50,7 +61,17 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
   const audioEl = new Audio();
   audioEl.srcObject = stream;
   audioEl.muted = false;
-  await audioEl.play();
+  try {
+    await audioEl.play();
+    await logDiagnostic(
+      "offscreen",
+      "info",
+      `Offscreen <audio> playback started for tab ${msg.tabId} (paused=${audioEl.paused}, volume=${audioEl.volume})`,
+    );
+  } catch (err) {
+    await logDiagnostic("offscreen", "error", `Offscreen <audio>.play() failed for tab ${msg.tabId}: ${String(err)}`);
+    throw err;
+  }
   booster.attach(audioEl);
 
   activeCaptures.set(msg.tabId, { stream, booster, audioEl });

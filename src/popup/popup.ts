@@ -1,5 +1,6 @@
 import { getSiteSettings, setSiteSettings } from "../lib/storage";
 import { AUDIO_PRESETS, gainToDb, originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
+import { logDiagnostic } from "../lib/diagnostics";
 
 const METER_BAR_COUNT = 28;
 
@@ -257,11 +258,56 @@ async function checkDeepCaptureStatus(): Promise<void> {
       els.captureNote.hidden = !response.usingDeepCapture;
       if (response.usingDeepCapture) {
         await requestDeepCapture();
+      } else {
+        await verifyDirectAttachIsAudible();
       }
     }
   } catch {}
 
   await refreshCaptureActiveLabel();
+}
+
+async function verifyDirectAttachIsAudible(): Promise<void> {
+  if (activeTabId === null) return;
+
+  let tabAudible = false;
+  try {
+    const tab = await chrome.tabs.get(activeTabId);
+    tabAudible = tab.audible === true;
+  } catch {
+    return;
+  }
+
+  if (!tabAudible) return;
+
+  const samples = await new Promise<number[]>((resolve) => {
+    const collected: number[] = [];
+    const handler = (message: ExtensionMessage) => {
+      if (message.type === "METER_UPDATE" && message.origin === origin) {
+        collected.push(message.rms);
+        if (collected.length >= 3) {
+          chrome.runtime.onMessage.removeListener(handler);
+          resolve(collected);
+        }
+      }
+    };
+    chrome.runtime.onMessage.addListener(handler);
+    window.setTimeout(() => {
+      chrome.runtime.onMessage.removeListener(handler);
+      resolve(collected);
+    }, 1600);
+  });
+
+  const maxRms = samples.length > 0 ? Math.max(...samples) : 0;
+  if (samples.length >= 2 && maxRms < 0.0004) {
+    await logDiagnostic(
+      "popup",
+      "warn",
+      `Tab reports audible=true for ${origin} but local analyser saw ~silence (${samples.length} samples, max rms ${maxRms.toFixed(6)}) — switching to deep capture`,
+    );
+    els.captureNote.hidden = false;
+    await requestDeepCapture();
+  }
 }
 
 async function refreshCaptureActiveLabel(): Promise<void> {

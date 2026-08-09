@@ -46,9 +46,8 @@ body {
 }
 
 .logo-zone__icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: 168px;
+  height: auto;
   display: block;
 }
 
