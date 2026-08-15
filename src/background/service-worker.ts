@@ -1,6 +1,6 @@
 import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 import { getGlobalSettings, getSiteSettings } from "../lib/storage";
-import { logDiagnostic } from "../lib/diagnostics";
+import { logDiagnostic, describeError } from "../lib/diagnostics";
 
 const OFFSCREEN_PATH = "offscreen/offscreen.html";
 const CAPTURES_KEY = "activeCaptures";
@@ -75,7 +75,7 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
     await startCaptureWithStreamId(tabId, origin, streamId);
   } catch (err) {
     console.warn("[SoundEnhancer] Tab capture fallback failed:", err);
-    await logDiagnostic("background", "error", `Automatic tab capture failed for ${origin}: ${String(err)}`);
+    await logDiagnostic("background", "error", `Automatic tab capture failed for ${origin}: ${describeError(err)}`);
   } finally {
     captureInFlight.delete(tabId);
   }
@@ -208,8 +208,8 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
           await startCaptureWithStreamId(message.tabId, message.origin, message.streamId);
           sendResponse({ type: "START_CAPTURE_RESULT", ok: true } satisfies ExtensionMessage);
         } catch (err) {
-          await logDiagnostic("popup", "error", `Manual deep capture failed for ${message.origin}: ${String(err)}`);
-          sendResponse({ type: "START_CAPTURE_RESULT", ok: false, error: String(err) } satisfies ExtensionMessage);
+          await logDiagnostic("popup", "error", `Manual deep capture failed for ${message.origin}: ${describeError(err)}`);
+          sendResponse({ type: "START_CAPTURE_RESULT", ok: false, error: describeError(err) } satisfies ExtensionMessage);
         }
         return;
       }

@@ -1,6 +1,6 @@
 import { AudioBooster } from "../lib/audio-booster";
 import type { SiteSettings } from "../lib/types";
-import { logDiagnostic } from "../lib/diagnostics";
+import { logDiagnostic, describeError } from "../lib/diagnostics";
 
 interface StartCaptureMessage {
   type: "START_OFFSCREEN_CAPTURE";
@@ -69,12 +69,23 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
       `Offscreen <audio> playback started for tab ${msg.tabId} (paused=${audioEl.paused}, volume=${audioEl.volume})`,
     );
   } catch (err) {
-    await logDiagnostic("offscreen", "error", `Offscreen <audio>.play() failed for tab ${msg.tabId}: ${String(err)}`);
+    await logDiagnostic("offscreen", "error", `Offscreen <audio>.play() failed for tab ${msg.tabId}: ${describeError(err)}`);
     throw err;
   }
   booster.attach(audioEl);
 
   activeCaptures.set(msg.tabId, { stream, booster, audioEl });
+
+  window.setTimeout(() => {
+    if (!activeCaptures.has(msg.tabId)) return;
+    const reading = booster.readMeter();
+    void logDiagnostic(
+      "offscreen",
+      reading.rms > 0.0005 ? "info" : "warn",
+      `Signal check 2s after capture start for tab ${msg.tabId}: rms=${reading.rms.toFixed(6)} peak=${reading.peak.toFixed(6)}` +
+        (reading.rms <= 0.0005 ? " — stream connected but no audio data detected in the graph" : " — audio flowing normally"),
+    );
+  }, 2000);
 }
 
 function stopCapture(tabId: number): void {
@@ -91,7 +102,7 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, _sender, sendRe
     startCapture(message)
       .then(() => sendResponse({ ok: true }))
       .catch((err: unknown) => {
-        const errText = err instanceof Error ? err.message : String(err);
+        const errText = describeError(err);
         console.warn("[SoundEnhancer] Offscreen capture failed:", err);
         sendResponse({ ok: false, error: errText });
       });

@@ -10,6 +10,19 @@ export interface DiagnosticEntry {
 const KEY = "diagnosticLog";
 const MAX_ENTRIES = 60;
 
+export function describeError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  if (err && typeof err === "object" && "message" in err && typeof (err as { message: unknown }).message === "string") {
+    return (err as { message: string }).message;
+  }
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
+}
+
 export async function logDiagnostic(source: string, level: DiagnosticLevel, message: string): Promise<void> {
   try {
     const result = await chrome.storage.local.get(KEY);

@@ -1,6 +1,6 @@
 import { getSiteSettings, setSiteSettings } from "../lib/storage";
 import { AUDIO_PRESETS, gainToDb, originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
-import { logDiagnostic } from "../lib/diagnostics";
+import { logDiagnostic, describeError } from "../lib/diagnostics";
 
 const METER_BAR_COUNT = 28;
 
@@ -354,7 +354,7 @@ async function requestDeepCapture(): Promise<void> {
       throw new Error(result.error ?? "unknown error");
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = describeError(err);
     els.captureError.textContent = chrome.i18n.getMessage("captureErrorPrefix", [message]);
     els.captureError.hidden = false;
   }
