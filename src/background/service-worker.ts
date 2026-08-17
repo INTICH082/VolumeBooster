@@ -49,6 +49,38 @@ async function startCaptureWithStreamId(tabId: number, origin: string, streamId:
 
   await logDiagnostic("background", "info", `Deep capture started for ${origin} (tab ${tabId})`);
   await markCaptureActive(tabId, origin);
+
+  try {
+    const tabInfo = await chrome.tabs.get(tabId);
+    const muted = tabInfo.mutedInfo?.muted ?? false;
+    const reason = tabInfo.mutedInfo?.reason ?? "none";
+    await logDiagnostic(
+      "background",
+      muted && reason === "capture" ? "info" : "warn",
+      `Post-capture tab state for ${origin}: audible=${tabInfo.audible}, muted=${muted}, muteReason=${reason}` +
+        (!muted || reason !== "capture"
+          ? " — tab is NOT marked as muted-by-capture, original audio may still be playing unprocessed"
+          : " — original output correctly silenced, only our processed copy should be audible"),
+    );
+  } catch (err) {
+    await logDiagnostic("background", "warn", `Could not read post-capture tab state for ${origin}: ${describeError(err)}`);
+  }
+
+  setTimeout(() => {
+    void (async () => {
+      if (!(await isCaptureActive(tabId))) return;
+      try {
+        const tabInfo = await chrome.tabs.get(tabId);
+        const muted = tabInfo.mutedInfo?.muted ?? false;
+        const reason = tabInfo.mutedInfo?.reason ?? "none";
+        await logDiagnostic(
+          "background",
+          muted && reason === "capture" ? "info" : "warn",
+          `Tab state 2s after capture start for ${origin}: audible=${tabInfo.audible}, muted=${muted}, muteReason=${reason}`,
+        );
+      } catch {}
+    })();
+  }, 2000);
 }
 
 async function startTabCaptureFallback(tabId: number, origin: string): Promise<void> {
