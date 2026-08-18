@@ -19,7 +19,7 @@ interface UpdateCaptureSettingsMessage {
 }
 type OffscreenMessage = StartCaptureMessage | StopCaptureMessage | UpdateCaptureSettingsMessage;
 
-const activeCaptures = new Map<number, { stream: MediaStream; booster: AudioBooster; audioEl: HTMLAudioElement }>();
+const activeCaptures = new Map<number, { stream: MediaStream; booster: AudioBooster; source: MediaStreamAudioSourceNode | null; audioEl: HTMLAudioElement | null }>();
 
 function applySettings(booster: AudioBooster, settings: SiteSettings): void {
   booster.setGain(settings.gain);
@@ -45,6 +45,23 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
   });
 
   const audioTracks = stream.getAudioTracks();
+  const tabTrack = audioTracks[0];
+  await logDiagnostic(
+    "spotify-debug",
+    "info",
+    `capture-track state: tracks=${audioTracks.length}; enabled=${tabTrack?.enabled ?? false}; muted=${tabTrack?.muted ?? true}; readyState=${tabTrack?.readyState ?? "none"}; label=${tabTrack?.label ?? "none"}`
+  );
+
+  tabTrack?.addEventListener("mute", () => {
+    void logDiagnostic("spotify-debug", "warn", "audio track emitted mute event");
+  });
+  tabTrack?.addEventListener("unmute", () => {
+    void logDiagnostic("spotify-debug", "info", "audio track emitted unmute event");
+  });
+  tabTrack?.addEventListener("ended", () => {
+    void logDiagnostic("spotify-debug", "error", "audio track ended");
+  });
+
   await logDiagnostic(
     "offscreen",
     audioTracks.length > 0 ? "info" : "error",
@@ -58,23 +75,30 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
   await booster.resume();
   applySettings(booster, msg.settings);
 
-  const audioEl = new Audio();
-  audioEl.srcObject = stream;
-  audioEl.muted = false;
+  let source: MediaStreamAudioSourceNode | null = null;
+  let audioEl: HTMLAudioElement | null = null;
+
   try {
-    await audioEl.play();
+    source = booster.getContext().createMediaStreamSource(stream);
+    source.connect(booster.getInputNode());
     await logDiagnostic(
       "offscreen",
       "info",
-      `Offscreen <audio> playback started for tab ${msg.tabId} (paused=${audioEl.paused}, volume=${audioEl.volume})`,
+      `Direct MediaStreamAudioSourceNode attached for tab ${msg.tabId}`,
     );
   } catch (err) {
-    await logDiagnostic("offscreen", "error", `Offscreen <audio>.play() failed for tab ${msg.tabId}: ${describeError(err)}`);
-    throw err;
+    await logDiagnostic(
+      "offscreen",
+      "warn",
+      `Direct stream attachment failed, using HTMLAudio fallback for tab ${msg.tabId}: ${describeError(err)}`,
+    );
+    audioEl = new Audio();
+    audioEl.srcObject = stream;
+    await audioEl.play();
+    booster.attach(audioEl);
   }
-  booster.attach(audioEl);
 
-  activeCaptures.set(msg.tabId, { stream, booster, audioEl });
+  activeCaptures.set(msg.tabId, { stream, booster, source, audioEl });
 
   window.setTimeout(() => {
     if (!activeCaptures.has(msg.tabId)) return;
@@ -91,7 +115,8 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
 function stopCapture(tabId: number): void {
   const existing = activeCaptures.get(tabId);
   if (!existing) return;
-  existing.audioEl.pause();
+  existing.source?.disconnect();
+  existing.audioEl?.pause();
   existing.stream.getTracks().forEach((track) => track.stop());
   existing.booster.destroy();
   activeCaptures.delete(tabId);

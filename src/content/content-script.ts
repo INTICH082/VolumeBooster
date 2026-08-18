@@ -186,6 +186,7 @@ async function init(): Promise<void> {
 
   if (currentEnabled) {
     await attachAll(settings);
+    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
     startMeterReporting();
     startIdleWatcher();
   }

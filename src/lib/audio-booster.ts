@@ -34,6 +34,7 @@ const SILENCE_MEAN_SQUARE_FLOOR = 1e-5;
 export class AudioBooster {
   private ctx: AudioContext;
   private readonly attached = new WeakSet<HTMLMediaElement>();
+  private streamSources = new Set<MediaStreamAudioSourceNode>();
 
   private readonly eqLow: BiquadFilterNode;
   private readonly eqMid: BiquadFilterNode;
@@ -48,6 +49,7 @@ export class AudioBooster {
   private readonly compressor: DynamicsCompressorNode;
   private readonly bypassGain: GainNode;
   private readonly analyser: AnalyserNode;
+  private readonly inputAnalyser: AnalyserNode;
   private readonly monoMerger: ChannelMergerNode;
   private readonly monoSplitter: ChannelSplitterNode;
   private readonly outputGain: GainNode;
@@ -109,6 +111,11 @@ export class AudioBooster {
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 512;
     this.analyser.smoothingTimeConstant = 0.6;
+
+    this.inputAnalyser = this.ctx.createAnalyser();
+    this.inputAnalyser.fftSize = 512;
+    this.inputAnalyser.smoothingTimeConstant = 0.6;
+
     this.meterBuffer = new Float32Array(new ArrayBuffer(this.analyser.fftSize * Float32Array.BYTES_PER_ELEMENT));
 
     this.monoSplitter = this.ctx.createChannelSplitter(2);
@@ -133,6 +140,7 @@ export class AudioBooster {
     this.compressor.disconnect();
     this.bypassGain.disconnect();
     this.analyser.disconnect();
+    this.inputAnalyser.disconnect();
     this.monoSplitter.disconnect();
     this.monoMerger.disconnect();
     if (this.noiseGateNode) this.noiseGateNode.disconnect();
@@ -314,10 +322,32 @@ export class AudioBooster {
     this.normalizationModuleLoaded = true;
   }
 
+  getContext(): AudioContext {
+    return this.ctx;
+  }
+
+  getInputNode(): AudioNode {
+    return this.eqLow;
+  }
+
+  attachStream(stream: MediaStream): boolean {
+    try {
+      const source = this.ctx.createMediaStreamSource(stream);
+      source.connect(this.inputAnalyser);
+      source.connect(this.eqLow);
+      this.streamSources.add(source);
+      return true;
+    } catch (err) {
+      console.warn("[SoundEnhancer] Could not attach MediaStream:", err);
+      return false;
+    }
+  }
+
   attach(el: HTMLMediaElement): boolean {
     if (this.attached.has(el)) return false;
     try {
       const source = this.ctx.createMediaElementSource(el);
+      source.connect(this.inputAnalyser);
       source.connect(this.eqLow);
       this.attached.add(el);
       el.dataset.soundEnhancerAttached = "true";
@@ -350,16 +380,25 @@ export class AudioBooster {
   }
 
   readMeter(): MeterReading {
+    const buffers = [this.meterBuffer];
     this.analyser.getFloatTimeDomainData(this.meterBuffer);
+
+    const inputBuffer = new Float32Array(new ArrayBuffer(this.inputAnalyser.fftSize * Float32Array.BYTES_PER_ELEMENT));
+    this.inputAnalyser.getFloatTimeDomainData(inputBuffer);
+
     let peak = 0;
     let sumSquares = 0;
-    for (let i = 0; i < this.meterBuffer.length; i++) {
-      const sample = this.meterBuffer[i] ?? 0;
-      const abs = Math.abs(sample);
-      if (abs > peak) peak = abs;
-      sumSquares += sample * sample;
+    let count = 0;
+    for (const buffer of [this.meterBuffer, inputBuffer]) {
+      for (let i = 0; i < buffer.length; i++) {
+        const sample = buffer[i] ?? 0;
+        const abs = Math.abs(sample);
+        if (abs > peak) peak = abs;
+        sumSquares += sample * sample;
+        count++;
+      }
     }
-    const rms = Math.sqrt(sumSquares / this.meterBuffer.length);
+    const rms = Math.sqrt(sumSquares / Math.max(1, count));
     return { peak, rms, clipping: peak >= 0.995 };
   }
 
@@ -375,12 +414,15 @@ export class AudioBooster {
     this.compressor.disconnect();
     this.bypassGain.disconnect();
     this.analyser.disconnect();
+    this.inputAnalyser.disconnect();
     this.monoSplitter.disconnect();
     this.monoMerger.disconnect();
     this.outputGain.disconnect();
     this.kHighpass?.disconnect();
     this.kShelf?.disconnect();
     this.loudnessNode?.disconnect();
+    for (const source of this.streamSources) source.disconnect();
+    this.streamSources.clear();
     void this.ctx.close();
   }
 }

@@ -156,6 +156,27 @@ async function applySettingsToTab(tabId: number, origin: string, settings: SiteS
   await updateBadge(tabId, settings.gain, settings.enabled);
 }
 
+
+async function activateCaptureFromUserGesture(tab: chrome.tabs.Tab): Promise<void> {
+  if (!tab.id || !tab.url) return;
+  const origin = originFromUrl(tab.url);
+  try {
+    await startTabCaptureFallback(tab.id, origin);
+  } catch (err) {
+    await logDiagnostic("background", "error", `Manual tab capture activation failed: ${describeError(err)}`);
+  }
+}
+
+chrome.action.onClicked.addListener((tab) => {
+  void activateCaptureFromUserGesture(tab);
+});
+
+chrome.commands.onCommand.addListener(async (command) => {
+  if (!command.startsWith("capture")) return;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab) await activateCaptureFromUserGesture(tab);
+});
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "reset-gain",
