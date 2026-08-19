@@ -129,9 +129,14 @@
 
       <footer class="footer" data-i18n-title="shortcutHint" title="⌥⇧↑ / ⌥⇧↓ — quick adjust">
         <span class="footer__tagline" data-i18n="footerTagline">Made for better sound.</span>
-        <button type="button" id="options-link" class="gear-btn" data-i18n-title="optionsLink" title="Settings & sites">
-          <i class="opt-icon opt-icon--gear" aria-hidden="true"></i>
-        </button>
+        <span class="footer__actions">
+          <button type="button" id="reset-all-btn" class="icon-btn" data-i18n-title="resetAllBtnTitle" data-i18n-aria-label="resetAllBtnTitle" title="Reset all settings" aria-label="Reset all settings">
+            <i class="opt-icon opt-icon--reset-all" aria-hidden="true"></i>
+          </button>
+          <button type="button" id="options-link" class="icon-btn" data-i18n-title="optionsLink" data-i18n-aria-label="optionsLink" title="Settings & sites" aria-label="Settings & sites">
+            <i class="opt-icon opt-icon--gear" aria-hidden="true"></i>
+          </button>
+        </span>
       </footer>
     </main>
     <script type="module" src="./popup.js"></script>

@@ -1,4 +1,4 @@
-import { DEFAULT_EQ, MAX_GAIN, MIN_GAIN, type EqSettings } from "./types";
+import { DEFAULT_EQ, MAX_GAIN, MIN_GAIN, SPECTRUM_BAND_COUNT, type EqSettings } from "./types";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -56,6 +56,7 @@ export class AudioBooster {
   private monoEnabled = false;
   private limiterEnabled: boolean;
   private meterBuffer: Float32Array<ArrayBuffer>;
+  private freqBuffer: Uint8Array<ArrayBuffer>;
   private rewireToken = 0;
 
   private normalizationEnabled = false;
@@ -117,6 +118,7 @@ export class AudioBooster {
     this.inputAnalyser.smoothingTimeConstant = 0.6;
 
     this.meterBuffer = new Float32Array(new ArrayBuffer(this.analyser.fftSize * Float32Array.BYTES_PER_ELEMENT));
+    this.freqBuffer = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
 
     this.monoSplitter = this.ctx.createChannelSplitter(2);
     this.monoMerger = this.ctx.createChannelMerger(2);
@@ -380,7 +382,6 @@ export class AudioBooster {
   }
 
   readMeter(): MeterReading {
-    const buffers = [this.meterBuffer];
     this.analyser.getFloatTimeDomainData(this.meterBuffer);
 
     const inputBuffer = new Float32Array(new ArrayBuffer(this.inputAnalyser.fftSize * Float32Array.BYTES_PER_ELEMENT));
@@ -400,6 +401,34 @@ export class AudioBooster {
     }
     const rms = Math.sqrt(sumSquares / Math.max(1, count));
     return { peak, rms, clipping: peak >= 0.995 };
+  }
+
+  readSpectrum(bandCount: number = SPECTRUM_BAND_COUNT): number[] {
+    this.analyser.getByteFrequencyData(this.freqBuffer);
+
+    const bands = new Array<number>(bandCount).fill(0);
+    const binCount = this.freqBuffer.length;
+    if (binCount < 2 || bandCount <= 0) return bands;
+
+    const minBin = 1; // skip the DC bin (bin 0), it carries no perceptual signal
+    const maxBin = binCount - 1;
+    const logRange = Math.log(maxBin / minBin);
+
+    for (let i = 0; i < bandCount; i++) {
+      const startBin = Math.floor(minBin * Math.exp((logRange * i) / bandCount));
+      const endBinRaw = Math.floor(minBin * Math.exp((logRange * (i + 1)) / bandCount));
+      const endBin = Math.min(maxBin, Math.max(startBin + 1, endBinRaw));
+
+      let sum = 0;
+      let count = 0;
+      for (let bin = startBin; bin < endBin; bin++) {
+        sum += this.freqBuffer[bin] ?? 0;
+        count++;
+      }
+      bands[i] = count > 0 ? sum / count / 255 : 0;
+    }
+
+    return bands;
   }
 
   destroy(): void {

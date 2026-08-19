@@ -39,6 +39,7 @@ async function startCaptureWithStreamId(tabId: number, origin: string, streamId:
     type: "START_OFFSCREEN_CAPTURE",
     streamId,
     tabId,
+    origin,
     settings: siteSettings,
   })) as { ok: boolean; error?: string } | undefined;
 
@@ -49,6 +50,10 @@ async function startCaptureWithStreamId(tabId: number, origin: string, streamId:
 
   await logDiagnostic("background", "info", `Deep capture started for ${origin} (tab ${tabId})`);
   await markCaptureActive(tabId, origin);
+
+  // The offscreen document now owns real audio processing (and meter readings) for this
+  // tab, so tell the content script to stop reporting its own (silent/orphaned) meter data.
+  chrome.tabs.sendMessage(tabId, { type: "DEEP_CAPTURE_STATE", origin, active: true } satisfies ExtensionMessage).catch(() => {});
 
   try {
     const tabInfo = await chrome.tabs.get(tabId);
@@ -114,9 +119,13 @@ async function startTabCaptureFallback(tabId: number, origin: string): Promise<v
 }
 
 async function stopTabCaptureFallback(tabId: number): Promise<void> {
-  if (!(await isCaptureActive(tabId))) return;
+  const captures = await getActiveCaptures();
+  const origin = captures[tabId];
+  if (!origin) return;
+
   await markCaptureInactive(tabId);
   chrome.runtime.sendMessage({ type: "STOP_OFFSCREEN_CAPTURE", tabId }).catch(() => {});
+  chrome.tabs.sendMessage(tabId, { type: "DEEP_CAPTURE_STATE", origin, active: false } satisfies ExtensionMessage).catch(() => {});
 }
 
 async function ensureOffscreenDocument(): Promise<void> {

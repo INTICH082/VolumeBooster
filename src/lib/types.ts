@@ -59,6 +59,11 @@ export const GAIN_STEP = 0.05;
 export const MIN_EQ_DB = -15;
 export const MAX_EQ_DB = 15;
 
+/** Number of frequency bands the spectrum meter is split into (shared between the
+ * AudioBooster's analysis code and the popup's rendering code, so both agree on the shape
+ * of the `spectrum` array carried in METER_UPDATE messages). */
+export const SPECTRUM_BAND_COUNT = 28;
+
 export interface AudioPreset {
   id: string;
   labelKey: string;
@@ -131,13 +136,14 @@ export type ExtensionMessage =
   | { type: "UPDATE_CAPTURE_SETTINGS"; tabId: number; settings: SiteSettings }
   | { type: "GET_STATE"; origin: string }
   | { type: "STATE_RESPONSE"; origin: string; settings: SiteSettings; meterSupported: boolean; usingDeepCapture: boolean }
-  | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean; lufs: number | null }
+  | { type: "METER_UPDATE"; origin: string; peak: number; rms: number; clipping: boolean; lufs: number | null; spectrum: number[] }
   | { type: "REQUEST_TAB_CAPTURE"; tabId: number; origin: string }
   | { type: "START_CAPTURE_WITH_STREAM_ID"; tabId: number; origin: string; streamId: string }
   | { type: "START_CAPTURE_RESULT"; ok: boolean; error?: string }
   | { type: "STOP_TAB_CAPTURE"; tabId: number }
   | { type: "CONTENT_ATTACHED"; origin: string; elementCount: number }
   | { type: "REQUEST_TAB_CAPTURE_HINT"; origin: string }
+  | { type: "DEEP_CAPTURE_STATE"; origin: string; active: boolean }
   | { type: "GET_TAB_ORIGIN" }
   | { type: "TAB_ORIGIN_RESPONSE"; origin: string }
   | { type: "IS_CAPTURE_ACTIVE"; tabId: number }

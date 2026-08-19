@@ -36,7 +36,8 @@ FEATURES
 • Mono downmix and L/R balance — useful for one-sided hearing loss or
   fixing an unbalanced mix
 • Ready-made presets: Music, Podcast/Voice, Movie, Bass+
-• Live level meter and current-loudness readout
+• Live frequency-spectrum meter (28-band, log-scaled) and current-loudness
+  readout
 • Per-site memory — set it once per site, it stays that way
 • Works even on sites that already process audio themselves (like YouTube)
   via an automatic tab-capture fallback, recoverable with one click if it

@@ -77,6 +77,7 @@ async function attachAll(settings: SiteSettings): Promise<void> {
 
   if (attachedCount > 0) {
     usingDeepCapture = false;
+    if (currentEnabled) startMeterReporting();
     chrome.runtime.sendMessage<ExtensionMessage>({
       type: "CONTENT_ATTACHED",
       origin: tabOrigin,
@@ -92,6 +93,10 @@ async function attachAll(settings: SiteSettings): Promise<void> {
 
 function triggerDeepCaptureHint(): void {
   usingDeepCapture = true;
+  // Real audio processing (and meter readings) will now happen in the offscreen document's
+  // AudioBooster instance, not in this orphaned one (nothing is attached to it). Stop reporting
+  // our own meter so the popup doesn't get stuck showing a flat/zero level.
+  stopMeterReporting();
   if (hintSent) return;
   hintSent = true;
   chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
@@ -113,6 +118,7 @@ function armGestureResume(instance: AudioBooster): void {
 }
 
 function startMeterReporting(): void {
+  if (usingDeepCapture) return;
   if (meterInterval !== undefined) return;
   meterInterval = window.setInterval(() => {
     if (!booster || !currentEnabled) return;
@@ -124,6 +130,7 @@ function startMeterReporting(): void {
       rms: reading.rms,
       clipping: reading.clipping,
       lufs: booster.getCurrentLufs(),
+      spectrum: booster.readSpectrum(),
     }).catch(() => {});
   }, 200);
 }
@@ -186,7 +193,6 @@ async function init(): Promise<void> {
 
   if (currentEnabled) {
     await attachAll(settings);
-    chrome.runtime.sendMessage({ type: "REQUEST_TAB_CAPTURE_HINT", origin: tabOrigin }).catch(() => {});
     startMeterReporting();
     startIdleWatcher();
   }
@@ -266,6 +272,16 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       } else {
         booster?.setGain(1);
         stopMeterReporting();
+      }
+      return false;
+    }
+    case "DEEP_CAPTURE_STATE": {
+      if (message.origin !== tabOrigin) return false;
+      usingDeepCapture = message.active;
+      if (message.active) {
+        stopMeterReporting();
+      } else if (currentEnabled) {
+        startMeterReporting();
       }
       return false;
     }

@@ -6,6 +6,7 @@ interface StartCaptureMessage {
   type: "START_OFFSCREEN_CAPTURE";
   streamId: string;
   tabId: number;
+  origin: string;
   settings: SiteSettings;
 }
 interface StopCaptureMessage {
@@ -19,7 +20,35 @@ interface UpdateCaptureSettingsMessage {
 }
 type OffscreenMessage = StartCaptureMessage | StopCaptureMessage | UpdateCaptureSettingsMessage;
 
-const activeCaptures = new Map<number, { stream: MediaStream; booster: AudioBooster; source: MediaStreamAudioSourceNode | null; audioEl: HTMLAudioElement | null }>();
+const METER_REPORT_INTERVAL_MS = 200;
+
+interface ActiveCapture {
+  stream: MediaStream;
+  booster: AudioBooster;
+  source: MediaStreamAudioSourceNode | null;
+  audioEl: HTMLAudioElement | null;
+  origin: string;
+  meterIntervalId: number;
+}
+
+const activeCaptures = new Map<number, ActiveCapture>();
+
+function startMeterReporting(origin: string, booster: AudioBooster): number {
+  return window.setInterval(() => {
+    const reading = booster.readMeter();
+    chrome.runtime
+      .sendMessage({
+        type: "METER_UPDATE",
+        origin,
+        peak: reading.peak,
+        rms: reading.rms,
+        clipping: reading.clipping,
+        lufs: booster.getCurrentLufs(),
+        spectrum: booster.readSpectrum(),
+      })
+      .catch(() => {});
+  }, METER_REPORT_INTERVAL_MS);
+}
 
 function applySettings(booster: AudioBooster, settings: SiteSettings): void {
   booster.setGain(settings.gain);
@@ -47,19 +76,19 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
   const audioTracks = stream.getAudioTracks();
   const tabTrack = audioTracks[0];
   await logDiagnostic(
-    "spotify-debug",
+    "offscreen",
     "info",
     `capture-track state: tracks=${audioTracks.length}; enabled=${tabTrack?.enabled ?? false}; muted=${tabTrack?.muted ?? true}; readyState=${tabTrack?.readyState ?? "none"}; label=${tabTrack?.label ?? "none"}`
   );
 
   tabTrack?.addEventListener("mute", () => {
-    void logDiagnostic("spotify-debug", "warn", "audio track emitted mute event");
+    void logDiagnostic("offscreen", "warn", "captured audio track emitted mute event");
   });
   tabTrack?.addEventListener("unmute", () => {
-    void logDiagnostic("spotify-debug", "info", "audio track emitted unmute event");
+    void logDiagnostic("offscreen", "info", "captured audio track emitted unmute event");
   });
   tabTrack?.addEventListener("ended", () => {
-    void logDiagnostic("spotify-debug", "error", "audio track ended");
+    void logDiagnostic("offscreen", "error", "captured audio track ended");
   });
 
   await logDiagnostic(
@@ -98,7 +127,8 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
     booster.attach(audioEl);
   }
 
-  activeCaptures.set(msg.tabId, { stream, booster, source, audioEl });
+  const meterIntervalId = startMeterReporting(msg.origin, booster);
+  activeCaptures.set(msg.tabId, { stream, booster, source, audioEl, origin: msg.origin, meterIntervalId });
 
   window.setTimeout(() => {
     if (!activeCaptures.has(msg.tabId)) return;
@@ -115,6 +145,7 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
 function stopCapture(tabId: number): void {
   const existing = activeCaptures.get(tabId);
   if (!existing) return;
+  window.clearInterval(existing.meterIntervalId);
   existing.source?.disconnect();
   existing.audioEl?.pause();
   existing.stream.getTracks().forEach((track) => track.stop());

@@ -1,6 +1,6 @@
 # Privacy Policy — Sound Enhancer
 
-Last updated: 2026-08-04
+Last updated: 2026-08-19
 
 ## Summary
 

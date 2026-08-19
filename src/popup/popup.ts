@@ -1,8 +1,8 @@
-import { getSiteSettings, setSiteSettings } from "../lib/storage";
-import { AUDIO_PRESETS, gainToDb, originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
+import { getAllSiteSettings, getSiteSettings, removeSiteSettings, setSiteSettings } from "../lib/storage";
+import { AUDIO_PRESETS, SPECTRUM_BAND_COUNT, gainToDb, originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
 import { logDiagnostic, describeError } from "../lib/diagnostics";
 
-const METER_BAR_COUNT = 28;
+const METER_BAR_COUNT = SPECTRUM_BAND_COUNT;
 
 function applyI18n(): void {
   document.documentElement.lang = chrome.i18n.getUILanguage().split("-")[0] ?? "en";
@@ -77,6 +77,7 @@ const els = {
   meterBars: document.getElementById("meter-bars") as HTMLElement,
   clipWarning: document.getElementById("clip-warning") as HTMLElement,
   optionsLink: document.getElementById("options-link") as HTMLButtonElement,
+  resetAllBtn: document.getElementById("reset-all-btn") as HTMLButtonElement,
   presets: buildPresetButtons(),
 };
 
@@ -93,21 +94,21 @@ function buildMeterBars(): void {
   }
 }
 
-function renderMeter(rms: number, clipping: boolean, lufs: number | null): void {
+function renderMeter(spectrum: number[], clipping: boolean, lufs: number | null): void {
   const bars = els.meterBars.children;
-  const activeCount = Math.round(Math.min(1, rms * 2.4) * METER_BAR_COUNT);
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i] as HTMLElement;
-    const isActive = i < activeCount;
-    const ratio = i / METER_BAR_COUNT;
-    bar.style.height = isActive ? `${2 + ratio * 14}px` : "2px";
-    bar.style.background = !isActive
-      ? "var(--line)"
-      : ratio > 0.82
-        ? "var(--hot)"
-        : ratio > 0.55
-          ? "var(--accent)"
-          : "var(--safe)";
+    const value = Math.min(1, Math.max(0, spectrum[i] ?? 0));
+    const height = 2 + Math.pow(value, 0.65) * 38;
+    bar.style.height = `${height.toFixed(1)}px`;
+    bar.style.background =
+      value < 0.015
+        ? "var(--line)"
+        : value > 0.82
+          ? "var(--hot)"
+          : value > 0.55
+            ? "var(--accent)"
+            : "var(--safe)";
   }
 
   clipStreak = clipping ? clipStreak + 1 : Math.max(0, clipStreak - 1);
@@ -327,6 +328,44 @@ async function refreshCaptureActiveLabel(): Promise<void> {
   } catch {}
 }
 
+async function resetAllSettings(): Promise<void> {
+  if (activeTabId === null) return;
+
+  const confirmed = window.confirm(chrome.i18n.getMessage("optionsResetAllConfirm"));
+  if (!confirmed) return;
+
+  els.resetAllBtn.disabled = true;
+  try {
+    const all = await getAllSiteSettings();
+    await Promise.all(Object.keys(all).map((o) => removeSiteSettings(o)));
+
+    const settings = await getSiteSettings(origin);
+
+    els.enabledToggle.checked = settings.enabled;
+    els.limiterToggle.checked = settings.limiterEnabled;
+    els.monoToggle.checked = settings.mono;
+    updatePanReadout(settings.pan);
+    els.noiseGateToggle.checked = settings.noiseGateEnabled;
+    els.noiseGateRow.hidden = !settings.noiseGateEnabled;
+    els.noiseGateThreshold.value = String(settings.noiseGateThreshold);
+    els.normalizationToggle.checked = settings.normalizationEnabled;
+    els.normalizationRow.hidden = !settings.normalizationEnabled;
+    els.targetLufs.value = String(settings.targetLufs);
+    els.targetLufsValue.textContent = String(settings.targetLufs);
+    updateGainReadout(settings.gain);
+    updateEqReadout(settings.eq);
+    updateActivePresetHighlight(settings);
+    setControlsDisabled(!settings.enabled);
+    updateStatusDot(settings.enabled);
+    els.eqDetails.open = false;
+    els.effectsDetails.open = false;
+
+    await syncSettings(settings);
+  } finally {
+    els.resetAllBtn.disabled = false;
+  }
+}
+
 async function requestDeepCapture(): Promise<void> {
   if (activeTabId === null) return;
   els.captureError.hidden = true;
@@ -496,13 +535,17 @@ async function init(): Promise<void> {
     chrome.runtime.openOptionsPage();
   });
 
+  els.resetAllBtn.addEventListener("click", () => {
+    void resetAllSettings();
+  });
+
   els.forceCaptureBtn.addEventListener("click", () => {
     void requestDeepCapture();
   });
 
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === "METER_UPDATE" && message.origin === origin) {
-      renderMeter(message.rms, message.clipping, message.lufs);
+      renderMeter(message.spectrum, message.clipping, message.lufs);
     }
   });
 }

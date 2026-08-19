@@ -48,7 +48,7 @@
     }
   },
   "meterLabel": {
-    "message": "Signal level meter"
+    "message": "Frequency spectrum meter"
   },
   "gainSliderLabel": {
     "message": "Boost level"
@@ -208,6 +208,9 @@
   },
   "optionsResetAll": {
     "message": "Reset all"
+  },
+  "resetAllBtnTitle": {
+    "message": "Reset all settings (every site)"
   },
   "optionsResetAllConfirm": {
     "message": "Reset boost settings for all sites? This cannot be undone."

@@ -48,7 +48,7 @@
     }
   },
   "meterLabel": {
-    "message": "Индикатор уровня сигнала"
+    "message": "Индикатор спектра сигнала"
   },
   "gainSliderLabel": {
     "message": "Уровень усиления"
@@ -208,6 +208,9 @@
   },
   "optionsResetAll": {
     "message": "Сбросить всё"
+  },
+  "resetAllBtnTitle": {
+    "message": "Сбросить все настройки (для всех сайтов)"
   },
   "optionsResetAllConfirm": {
     "message": "Сбросить настройки усиления для всех сайтов? Это необратимо."
