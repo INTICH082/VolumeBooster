@@ -46,7 +46,14 @@ function findMediaElements(): HTMLMediaElement[] {
 
 function ensureBooster(settings: SiteSettings): AudioBooster {
   if (!booster) {
-    booster = new AudioBooster(settings.gain, settings.limiterEnabled, settings.eq);
+    booster = new AudioBooster(
+      settings.gain,
+      settings.limiterEnabled,
+      settings.eq,
+      settings.multibandCompressor,
+      settings.deEsser,
+      settings.notchFilter,
+    );
     booster.setPan(settings.pan);
     booster.setMono(settings.mono);
     if (settings.noiseGateEnabled) {
@@ -258,6 +265,9 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       booster?.setPan(s.pan);
       void booster?.setNoiseGateEnabled(s.noiseGateEnabled, s.noiseGateThreshold);
       void booster?.setNormalizationEnabled(s.normalizationEnabled, s.targetLufs);
+      booster?.setMultibandCompressor(s.multibandCompressor);
+      booster?.setDeEsser(s.deEsser);
+      booster?.setNotchFilter(s.notchFilter);
       return false;
     }
     case "SET_ENABLED": {
@@ -279,6 +289,8 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       if (message.origin !== tabOrigin) return false;
       usingDeepCapture = message.active;
       if (message.active) {
+        // Offscreen document is now the source of truth for both audio processing and
+        // metering on this tab — don't fight it with our own (unattached) readings.
         stopMeterReporting();
       } else if (currentEnabled) {
         startMeterReporting();

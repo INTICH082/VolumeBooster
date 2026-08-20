@@ -57,12 +57,19 @@ function flashSaved(): void {
 
 function describeEffects(settings: SiteSettings): string {
   const parts: string[] = [];
-  if (settings.eq.bass !== 0 || settings.eq.mid !== 0 || settings.eq.treble !== 0) {
-    parts.push(`EQ ${settings.eq.bass >= 0 ? "+" : ""}${settings.eq.bass}/${settings.eq.mid >= 0 ? "+" : ""}${settings.eq.mid}/${settings.eq.treble >= 0 ? "+" : ""}${settings.eq.treble}`);
+  const eq = settings.eq;
+  if (eq.subBass !== 0 || eq.bass !== 0 || eq.mid !== 0 || eq.presence !== 0 || eq.treble !== 0) {
+    const fmt = (v: number) => `${v >= 0 ? "+" : ""}${v}`;
+    parts.push(`EQ ${fmt(eq.subBass)}/${fmt(eq.bass)}/${fmt(eq.mid)}/${fmt(eq.presence)}/${fmt(eq.treble)}`);
   }
   if (settings.noiseGateEnabled) parts.push(chrome.i18n.getMessage("effectNoiseGate"));
   if (settings.mono) parts.push(chrome.i18n.getMessage("effectMono"));
   if (!settings.limiterEnabled) parts.push(chrome.i18n.getMessage("effectLimiterOff"));
+  if (settings.multibandCompressor.enabled) parts.push(chrome.i18n.getMessage("effectMultiband"));
+  if (settings.deEsser.enabled) parts.push(chrome.i18n.getMessage("effectDeEsser"));
+  if (settings.notchFilter.enabled) {
+    parts.push(chrome.i18n.getMessage("effectNotch", [String(settings.notchFilter.frequency)]));
+  }
   return parts.length > 0 ? parts.join(", ") : chrome.i18n.getMessage("effectNone");
 }
 
@@ -72,11 +79,16 @@ async function renderSitesTable(): Promise<void> {
     ([, settings]) =>
       settings.gain !== 1 ||
       !settings.enabled ||
+      settings.eq.subBass !== 0 ||
       settings.eq.bass !== 0 ||
       settings.eq.mid !== 0 ||
+      settings.eq.presence !== 0 ||
       settings.eq.treble !== 0 ||
       settings.noiseGateEnabled ||
-      settings.mono,
+      settings.mono ||
+      settings.multibandCompressor.enabled ||
+      settings.deEsser.enabled ||
+      settings.notchFilter.enabled,
   );
 
   els.sitesBody.innerHTML = "";
@@ -232,8 +244,10 @@ async function init(): Promise<void> {
 
   const applyDefaultEq = async () => {
     const eq = {
+      subBass: 0,
       bass: Number(els.defaultBass.value),
       mid: Number(els.defaultMid.value),
+      presence: 0,
       treble: Number(els.defaultTreble.value),
     };
     els.defaultBassValue.textContent = formatDb(eq.bass);

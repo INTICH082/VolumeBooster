@@ -65,6 +65,9 @@
   "effectsTitle": {
     "message": "Эффекты"
   },
+  "advancedTitle": {
+    "message": "Продвинутое"
+  },
   "footerTagline": {
     "message": "Для лучшего звучания."
   },
@@ -76,6 +79,12 @@
   },
   "eqTreble": {
     "message": "Верх"
+  },
+  "eqSubBass": {
+    "message": "Саб"
+  },
+  "eqPresence": {
+    "message": "Присутствие"
   },
   "presetsLabel": {
     "message": "Пресеты"
@@ -130,6 +139,39 @@
   },
   "normalizationTarget": {
     "message": "Цель"
+  },
+  "multibandToggleLabel": {
+    "message": "Многополосный компрессор"
+  },
+  "multibandLow": {
+    "message": "Низ"
+  },
+  "multibandMid": {
+    "message": "Середина"
+  },
+  "multibandHigh": {
+    "message": "Верх"
+  },
+  "deesserToggleLabel": {
+    "message": "Де-эссер"
+  },
+  "deesserAmount": {
+    "message": "Интенсивность"
+  },
+  "deesserFrequency": {
+    "message": "Частота раздела"
+  },
+  "notchToggleLabel": {
+    "message": "Notch-фильтр (вырезать тон)"
+  },
+  "notchFrequency": {
+    "message": "Частота"
+  },
+  "notchPreset50": {
+    "message": "Фон 50 Гц"
+  },
+  "notchPreset60": {
+    "message": "Фон 60 Гц"
   },
   "lufsReadout": {
     "message": "Громкость: $VALUE$ LUFS",
@@ -265,6 +307,18 @@
   },
   "effectLimiterOff": {
     "message": "лимитер выкл"
+  },
+  "effectMultiband": {
+    "message": "многополосный компрессор"
+  },
+  "effectDeEsser": {
+    "message": "де-эссер"
+  },
+  "effectNotch": {
+    "message": "notch @ $FREQ$ Гц",
+    "placeholders": {
+      "freq": { "content": "$1" }
+    }
   },
   "effectNone": {
     "message": "—"

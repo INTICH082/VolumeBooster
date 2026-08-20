@@ -66,14 +66,41 @@ const els = {
   eqBass: document.getElementById("eq-bass") as HTMLInputElement,
   eqMid: document.getElementById("eq-mid") as HTMLInputElement,
   eqTreble: document.getElementById("eq-treble") as HTMLInputElement,
+  eqSubBass: document.getElementById("eq-subBass") as HTMLInputElement,
+  eqPresence: document.getElementById("eq-presence") as HTMLInputElement,
   eqBassValue: document.getElementById("eq-bass-value") as HTMLOutputElement,
   eqMidValue: document.getElementById("eq-mid-value") as HTMLOutputElement,
   eqTrebleValue: document.getElementById("eq-treble-value") as HTMLOutputElement,
+  eqSubBassValue: document.getElementById("eq-subBass-value") as HTMLOutputElement,
+  eqPresenceValue: document.getElementById("eq-presence-value") as HTMLOutputElement,
   eqCurveLine: document.getElementById("eq-curve-line") as unknown as SVGPathElement,
   eqCurveFill: document.getElementById("eq-curve-fill") as unknown as SVGPathElement,
+  eqDotSubBass: document.getElementById("eq-dot-subBass") as unknown as SVGCircleElement,
   eqDotBass: document.getElementById("eq-dot-bass") as unknown as SVGCircleElement,
   eqDotMid: document.getElementById("eq-dot-mid") as unknown as SVGCircleElement,
+  eqDotPresence: document.getElementById("eq-dot-presence") as unknown as SVGCircleElement,
   eqDotTreble: document.getElementById("eq-dot-treble") as unknown as SVGCircleElement,
+  advancedDetails: document.getElementById("advanced-details") as HTMLDetailsElement,
+  multibandToggle: document.getElementById("multiband-toggle") as HTMLInputElement,
+  multibandRow: document.getElementById("multiband-row") as HTMLElement,
+  multibandLow: document.getElementById("multiband-low") as HTMLInputElement,
+  multibandMid: document.getElementById("multiband-mid") as HTMLInputElement,
+  multibandHigh: document.getElementById("multiband-high") as HTMLInputElement,
+  multibandLowValue: document.getElementById("multiband-low-value") as HTMLOutputElement,
+  multibandMidValue: document.getElementById("multiband-mid-value") as HTMLOutputElement,
+  multibandHighValue: document.getElementById("multiband-high-value") as HTMLOutputElement,
+  deesserToggle: document.getElementById("deesser-toggle") as HTMLInputElement,
+  deesserRow: document.getElementById("deesser-row") as HTMLElement,
+  deesserAmount: document.getElementById("deesser-amount") as HTMLInputElement,
+  deesserAmountValue: document.getElementById("deesser-amount-value") as HTMLOutputElement,
+  deesserFrequency: document.getElementById("deesser-frequency") as HTMLInputElement,
+  deesserFrequencyValue: document.getElementById("deesser-frequency-value") as HTMLOutputElement,
+  notchToggle: document.getElementById("notch-toggle") as HTMLInputElement,
+  notchRow: document.getElementById("notch-row") as HTMLElement,
+  notchFrequency: document.getElementById("notch-frequency") as HTMLInputElement,
+  notchFrequencyValue: document.getElementById("notch-frequency-value") as HTMLOutputElement,
+  notchPreset50: document.getElementById("notch-preset-50") as HTMLButtonElement,
+  notchPreset60: document.getElementById("notch-preset-60") as HTMLButtonElement,
   meterBars: document.getElementById("meter-bars") as HTMLElement,
   clipWarning: document.getElementById("clip-warning") as HTMLElement,
   optionsLink: document.getElementById("options-link") as HTMLButtonElement,
@@ -99,6 +126,8 @@ function renderMeter(spectrum: number[], clipping: boolean, lufs: number | null)
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i] as HTMLElement;
     const value = Math.min(1, Math.max(0, spectrum[i] ?? 0));
+    // A gentle perceptual curve (sqrt-ish) keeps quiet/mid-level detail visible instead of
+    // everything below ~40% amplitude collapsing to a sliver.
     const height = 2 + Math.pow(value, 0.65) * 38;
     bar.style.height = `${height.toFixed(1)}px`;
     bar.style.background =
@@ -129,27 +158,43 @@ function updateGainReadout(gain: number): void {
   els.gainDb.textContent = Number.isFinite(db) ? `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB` : "-∞ dB";
 }
 
-function updateEqCurve(eq: { bass: number; mid: number; treble: number }): void {
+const EQ_BAND_KEYS = ["subBass", "bass", "mid", "presence", "treble"] as const;
+const EQ_BAND_X = [28, 84, 140, 196, 252];
+
+function updateEqCurve(eq: Record<(typeof EQ_BAND_KEYS)[number], number>): void {
   const cy = 28;
   const scale = 1.5;
-  const yB = cy - eq.bass * scale;
-  const yM = cy - eq.mid * scale;
-  const yT = cy - eq.treble * scale;
+  const ys = EQ_BAND_KEYS.map((key) => cy - eq[key] * scale);
 
-  const line = `M0,${cy} Q36,${yB} 88,${(yB + yM) / 2} Q140,${yM} 192,${(yM + yT) / 2} Q244,${yT} 280,${cy}`;
+  let line = `M0,${cy}`;
+  for (let i = 0; i < EQ_BAND_KEYS.length; i++) {
+    const isLast = i === EQ_BAND_KEYS.length - 1;
+    const x = EQ_BAND_X[i]!;
+    const y = ys[i]!;
+    const endX = isLast ? 280 : (x + EQ_BAND_X[i + 1]!) / 2;
+    const endY = isLast ? cy : (y + ys[i + 1]!) / 2;
+    line += ` Q${x},${y} ${endX},${endY}`;
+  }
+
   els.eqCurveLine.setAttribute("d", line);
   els.eqCurveFill.setAttribute("d", `${line} L280,${cy} L0,${cy} Z`);
-  els.eqDotBass.setAttribute("cy", String(yB));
-  els.eqDotMid.setAttribute("cy", String(yM));
-  els.eqDotTreble.setAttribute("cy", String(yT));
+  els.eqDotSubBass.setAttribute("cy", String(ys[0]));
+  els.eqDotBass.setAttribute("cy", String(ys[1]));
+  els.eqDotMid.setAttribute("cy", String(ys[2]));
+  els.eqDotPresence.setAttribute("cy", String(ys[3]));
+  els.eqDotTreble.setAttribute("cy", String(ys[4]));
 }
 
-function updateEqReadout(eq: { bass: number; mid: number; treble: number }): void {
+function updateEqReadout(eq: Record<(typeof EQ_BAND_KEYS)[number], number>): void {
+  els.eqSubBass.value = String(eq.subBass);
   els.eqBass.value = String(eq.bass);
   els.eqMid.value = String(eq.mid);
+  els.eqPresence.value = String(eq.presence);
   els.eqTreble.value = String(eq.treble);
+  els.eqSubBassValue.textContent = formatDb(eq.subBass);
   els.eqBassValue.textContent = formatDb(eq.bass);
   els.eqMidValue.textContent = formatDb(eq.mid);
+  els.eqPresenceValue.textContent = formatDb(eq.presence);
   els.eqTrebleValue.textContent = formatDb(eq.treble);
   updateEqCurve(eq);
 }
@@ -172,12 +217,37 @@ function updatePanReadout(pan: number): void {
   }
 }
 
+function populateAdvancedControls(settings: SiteSettings): void {
+  els.multibandToggle.checked = settings.multibandCompressor.enabled;
+  els.multibandRow.hidden = !settings.multibandCompressor.enabled;
+  els.multibandLow.value = String(settings.multibandCompressor.low);
+  els.multibandMid.value = String(settings.multibandCompressor.mid);
+  els.multibandHigh.value = String(settings.multibandCompressor.high);
+  els.multibandLowValue.textContent = `${settings.multibandCompressor.low}%`;
+  els.multibandMidValue.textContent = `${settings.multibandCompressor.mid}%`;
+  els.multibandHighValue.textContent = `${settings.multibandCompressor.high}%`;
+
+  els.deesserToggle.checked = settings.deEsser.enabled;
+  els.deesserRow.hidden = !settings.deEsser.enabled;
+  els.deesserAmount.value = String(settings.deEsser.amount);
+  els.deesserFrequency.value = String(settings.deEsser.frequency);
+  els.deesserAmountValue.textContent = `${settings.deEsser.amount}%`;
+  els.deesserFrequencyValue.textContent = `${settings.deEsser.frequency} Hz`;
+
+  els.notchToggle.checked = settings.notchFilter.enabled;
+  els.notchRow.hidden = !settings.notchFilter.enabled;
+  els.notchFrequency.value = String(settings.notchFilter.frequency);
+  els.notchFrequencyValue.textContent = `${settings.notchFilter.frequency} Hz`;
+}
+
 function updateActivePresetHighlight(settings: SiteSettings): void {
   const matched = AUDIO_PRESETS.find(
     (p) =>
       Math.abs(p.gain - settings.gain) < 0.02 &&
+      p.eq.subBass === settings.eq.subBass &&
       p.eq.bass === settings.eq.bass &&
       p.eq.mid === settings.eq.mid &&
+      p.eq.presence === settings.eq.presence &&
       p.eq.treble === settings.eq.treble &&
       p.noiseGateEnabled === settings.noiseGateEnabled,
   );
@@ -214,8 +284,10 @@ async function applyGain(gain: number): Promise<void> {
 
 async function applyEq(): Promise<void> {
   const eq = {
+    subBass: Number(els.eqSubBass.value),
     bass: Number(els.eqBass.value),
     mid: Number(els.eqMid.value),
+    presence: Number(els.eqPresence.value),
     treble: Number(els.eqTreble.value),
   };
   updateEqReadout(eq);
@@ -242,6 +314,43 @@ async function applyPreset(presetId: string): Promise<void> {
   els.noiseGateThreshold.value = String(updated.noiseGateThreshold);
   updateActivePresetHighlight(updated);
 
+  await syncSettings(updated);
+}
+
+async function applyMultibandCompressor(): Promise<void> {
+  const multibandCompressor = {
+    enabled: els.multibandToggle.checked,
+    low: Number(els.multibandLow.value),
+    mid: Number(els.multibandMid.value),
+    high: Number(els.multibandHigh.value),
+  };
+  els.multibandLowValue.textContent = `${multibandCompressor.low}%`;
+  els.multibandMidValue.textContent = `${multibandCompressor.mid}%`;
+  els.multibandHighValue.textContent = `${multibandCompressor.high}%`;
+  const updated = await setSiteSettings(origin, { multibandCompressor });
+  await syncSettings(updated);
+}
+
+async function applyDeEsser(): Promise<void> {
+  const deEsser = {
+    enabled: els.deesserToggle.checked,
+    amount: Number(els.deesserAmount.value),
+    frequency: Number(els.deesserFrequency.value),
+  };
+  els.deesserAmountValue.textContent = `${deEsser.amount}%`;
+  els.deesserFrequencyValue.textContent = `${deEsser.frequency} Hz`;
+  const updated = await setSiteSettings(origin, { deEsser });
+  await syncSettings(updated);
+}
+
+async function applyNotchFilter(presetFrequency?: number): Promise<void> {
+  if (presetFrequency !== undefined) els.notchFrequency.value = String(presetFrequency);
+  const notchFilter = {
+    enabled: els.notchToggle.checked,
+    frequency: Number(els.notchFrequency.value),
+  };
+  els.notchFrequencyValue.textContent = `${notchFilter.frequency} Hz`;
+  const updated = await setSiteSettings(origin, { notchFilter });
   await syncSettings(updated);
 }
 
@@ -354,6 +463,7 @@ async function resetAllSettings(): Promise<void> {
     els.targetLufsValue.textContent = String(settings.targetLufs);
     updateGainReadout(settings.gain);
     updateEqReadout(settings.eq);
+    populateAdvancedControls(settings);
     updateActivePresetHighlight(settings);
     setControlsDisabled(!settings.enabled);
     updateStatusDot(settings.enabled);
@@ -437,11 +547,18 @@ async function init(): Promise<void> {
   els.targetLufsValue.textContent = String(settings.targetLufs);
   updateGainReadout(settings.gain);
   updateEqReadout(settings.eq);
+  populateAdvancedControls(settings);
   updateActivePresetHighlight(settings);
   setControlsDisabled(!settings.enabled);
   updateStatusDot(settings.enabled);
 
-  if (settings.eq.bass !== 0 || settings.eq.mid !== 0 || settings.eq.treble !== 0) {
+  if (
+    settings.eq.subBass !== 0 ||
+    settings.eq.bass !== 0 ||
+    settings.eq.mid !== 0 ||
+    settings.eq.presence !== 0 ||
+    settings.eq.treble !== 0
+  ) {
     els.eqDetails.open = true;
   }
   if (
@@ -453,6 +570,9 @@ async function init(): Promise<void> {
   ) {
     els.effectsDetails.open = true;
   }
+  if (settings.multibandCompressor.enabled || settings.deEsser.enabled || settings.notchFilter.enabled) {
+    els.advancedDetails.open = true;
+  }
 
   void checkDeepCaptureStatus();
 
@@ -460,7 +580,7 @@ async function init(): Promise<void> {
     void applyGain(Number(els.gainSlider.value));
   });
 
-  for (const slider of [els.eqBass, els.eqMid, els.eqTreble]) {
+  for (const slider of [els.eqSubBass, els.eqBass, els.eqMid, els.eqPresence, els.eqTreble]) {
     slider.addEventListener("input", () => {
       void applyEq();
     });
@@ -531,6 +651,41 @@ async function init(): Promise<void> {
     await syncSettings(updated);
   });
 
+  els.multibandToggle.addEventListener("change", () => {
+    els.multibandRow.hidden = !els.multibandToggle.checked;
+    void applyMultibandCompressor();
+  });
+  for (const slider of [els.multibandLow, els.multibandMid, els.multibandHigh]) {
+    slider.addEventListener("input", () => {
+      void applyMultibandCompressor();
+    });
+  }
+
+  els.deesserToggle.addEventListener("change", () => {
+    els.deesserRow.hidden = !els.deesserToggle.checked;
+    void applyDeEsser();
+  });
+  els.deesserAmount.addEventListener("input", () => {
+    void applyDeEsser();
+  });
+  els.deesserFrequency.addEventListener("input", () => {
+    void applyDeEsser();
+  });
+
+  els.notchToggle.addEventListener("change", () => {
+    els.notchRow.hidden = !els.notchToggle.checked;
+    void applyNotchFilter();
+  });
+  els.notchFrequency.addEventListener("input", () => {
+    void applyNotchFilter();
+  });
+  els.notchPreset50.addEventListener("click", () => {
+    void applyNotchFilter(50);
+  });
+  els.notchPreset60.addEventListener("click", () => {
+    void applyNotchFilter(60);
+  });
+
   els.optionsLink.addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
   });
@@ -559,9 +714,22 @@ function setControlsDisabled(disabled: boolean): void {
   els.panSlider.disabled = disabled;
   els.normalizationToggle.disabled = disabled;
   els.targetLufs.disabled = disabled;
+  els.eqSubBass.disabled = disabled;
   els.eqBass.disabled = disabled;
   els.eqMid.disabled = disabled;
+  els.eqPresence.disabled = disabled;
   els.eqTreble.disabled = disabled;
+  els.multibandToggle.disabled = disabled;
+  els.multibandLow.disabled = disabled;
+  els.multibandMid.disabled = disabled;
+  els.multibandHigh.disabled = disabled;
+  els.deesserToggle.disabled = disabled;
+  els.deesserAmount.disabled = disabled;
+  els.deesserFrequency.disabled = disabled;
+  els.notchToggle.disabled = disabled;
+  els.notchFrequency.disabled = disabled;
+  els.notchPreset50.disabled = disabled;
+  els.notchPreset60.disabled = disabled;
   for (const preset of els.presets) preset.disabled = disabled;
 }
 

@@ -1,4 +1,13 @@
-import { DEFAULT_EQ, MAX_GAIN, MIN_GAIN, SPECTRUM_BAND_COUNT, type EqSettings } from "./types";
+import {
+  DEFAULT_EQ,
+  MAX_GAIN,
+  MIN_GAIN,
+  SPECTRUM_BAND_COUNT,
+  type DeEsserSettings,
+  type EqSettings,
+  type MultibandCompressorSettings,
+  type NotchFilterSettings,
+} from "./types";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,6 +30,25 @@ function buildSoftClipCurve(threshold = 0.8): Float32Array<ArrayBuffer> {
   return curve;
 }
 
+/** Linkwitz-Riley (4th order / 24 dB-per-octave) crossover slope, expressed as the Q of each
+ * of the two cascaded 2nd-order Butterworth sections that make it up. Matched lowpass/highpass
+ * pairs built this way sum back to a flat, phase-coherent signal — the standard technique used
+ * by multiband compressors and de-essers to split a signal without audible crossover artifacts. */
+const CROSSOVER_Q = Math.SQRT1_2;
+
+/** Maps a user-facing 0..100 "how much compression" amount to a compressor threshold in dB:
+ * gentle (-6 dB, barely engages) at 0, aggressive (-32 dB, catches almost everything) at 100. */
+function amountToThresholdDb(amount: number): number {
+  const t = Math.min(100, Math.max(0, amount)) / 100;
+  return -6 - t * 26;
+}
+
+/** Maps the same 0..100 amount to a compression ratio: mild (1.5:1) at 0, heavy (6:1) at 100. */
+function amountToRatio(amount: number): number {
+  const t = Math.min(100, Math.max(0, amount)) / 100;
+  return 1.5 + t * 4.5;
+}
+
 export interface MeterReading {
   peak: number;
   rms: number;
@@ -36,12 +64,49 @@ export class AudioBooster {
   private readonly attached = new WeakSet<HTMLMediaElement>();
   private streamSources = new Set<MediaStreamAudioSourceNode>();
 
-  private readonly eqLow: BiquadFilterNode;
+  private readonly eqSub: BiquadFilterNode;
+  private readonly eqBass: BiquadFilterNode;
   private readonly eqMid: BiquadFilterNode;
-  private readonly eqHigh: BiquadFilterNode;
+  private readonly eqPresence: BiquadFilterNode;
+  private readonly eqTreble: BiquadFilterNode;
   private noiseGateNode: AudioWorkletNode | null = null;
   private noiseGateEnabled = false;
   private noiseGateModuleLoaded = false;
+
+  // Notch filter — a single narrow-band cut (mains hum, a whistling tone, etc).
+  private readonly notchFilter: BiquadFilterNode;
+  private notchEnabled = false;
+
+  // De-esser — splits off the sibilant band (default ~6 kHz and up) with a matched
+  // Linkwitz-Riley crossover and compresses only that band, then sums back with the
+  // untouched low band.
+  private readonly deEsserInput: GainNode;
+  private readonly deEsserOutput: GainNode;
+  private readonly deEsserLowLp1: BiquadFilterNode;
+  private readonly deEsserLowLp2: BiquadFilterNode;
+  private readonly deEsserHighHp1: BiquadFilterNode;
+  private readonly deEsserHighHp2: BiquadFilterNode;
+  private readonly deEsserCompressor: DynamicsCompressorNode;
+  private deEsserEnabled = false;
+
+  // Multiband compressor — splits the signal into low / mid / high bands with two matched
+  // Linkwitz-Riley crossovers (low|mid at ~200 Hz, mid|high at ~2 kHz), compresses each band
+  // independently, then sums them back together.
+  private readonly mbInput: GainNode;
+  private readonly mbOutput: GainNode;
+  private readonly mbLowLp1: BiquadFilterNode;
+  private readonly mbLowLp2: BiquadFilterNode;
+  private readonly mbSplit1Hp1: BiquadFilterNode;
+  private readonly mbSplit1Hp2: BiquadFilterNode;
+  private readonly mbMidLp1: BiquadFilterNode;
+  private readonly mbMidLp2: BiquadFilterNode;
+  private readonly mbHighHp1: BiquadFilterNode;
+  private readonly mbHighHp2: BiquadFilterNode;
+  private readonly mbLowComp: DynamicsCompressorNode;
+  private readonly mbMidComp: DynamicsCompressorNode;
+  private readonly mbHighComp: DynamicsCompressorNode;
+  private mbCompressorEnabled = false;
+
   private readonly panner: StereoPannerNode;
   private readonly normalizerGain: GainNode;
   private readonly gainNode: GainNode;
@@ -67,14 +132,27 @@ export class AudioBooster {
   private kShelf: BiquadFilterNode | null = null;
   private loudnessNode: AudioWorkletNode | null = null;
 
-  constructor(initialGain: number, limiterEnabled = true, initialEq: EqSettings = DEFAULT_EQ) {
+  constructor(
+    initialGain: number,
+    limiterEnabled = true,
+    initialEq: EqSettings = DEFAULT_EQ,
+    initialMultiband?: MultibandCompressorSettings,
+    initialDeEsser?: DeEsserSettings,
+    initialNotch?: NotchFilterSettings,
+  ) {
     this.ctx = new AudioContext();
     this.limiterEnabled = limiterEnabled;
 
-    this.eqLow = this.ctx.createBiquadFilter();
-    this.eqLow.type = "lowshelf";
-    this.eqLow.frequency.value = 150;
-    this.eqLow.gain.value = initialEq.bass;
+    this.eqSub = this.ctx.createBiquadFilter();
+    this.eqSub.type = "lowshelf";
+    this.eqSub.frequency.value = 60;
+    this.eqSub.gain.value = initialEq.subBass;
+
+    this.eqBass = this.ctx.createBiquadFilter();
+    this.eqBass.type = "peaking";
+    this.eqBass.frequency.value = 250;
+    this.eqBass.Q.value = 1;
+    this.eqBass.gain.value = initialEq.bass;
 
     this.eqMid = this.ctx.createBiquadFilter();
     this.eqMid.type = "peaking";
@@ -82,10 +160,139 @@ export class AudioBooster {
     this.eqMid.Q.value = 0.9;
     this.eqMid.gain.value = initialEq.mid;
 
-    this.eqHigh = this.ctx.createBiquadFilter();
-    this.eqHigh.type = "highshelf";
-    this.eqHigh.frequency.value = 6000;
-    this.eqHigh.gain.value = initialEq.treble;
+    this.eqPresence = this.ctx.createBiquadFilter();
+    this.eqPresence.type = "peaking";
+    this.eqPresence.frequency.value = 4000;
+    this.eqPresence.Q.value = 1;
+    this.eqPresence.gain.value = initialEq.presence;
+
+    this.eqTreble = this.ctx.createBiquadFilter();
+    this.eqTreble.type = "highshelf";
+    this.eqTreble.frequency.value = 12000;
+    this.eqTreble.gain.value = initialEq.treble;
+
+    // --- Notch filter ---
+    this.notchFilter = this.ctx.createBiquadFilter();
+    this.notchFilter.type = "notch";
+    this.notchFilter.frequency.value = initialNotch?.frequency ?? 60;
+    this.notchFilter.Q.value = 12;
+
+    // --- De-esser ---
+    this.deEsserInput = this.ctx.createGain();
+    this.deEsserInput.gain.value = 1;
+    this.deEsserOutput = this.ctx.createGain();
+    this.deEsserOutput.gain.value = 1;
+
+    this.deEsserLowLp1 = this.ctx.createBiquadFilter();
+    this.deEsserLowLp1.type = "lowpass";
+    this.deEsserLowLp1.Q.value = CROSSOVER_Q;
+    this.deEsserLowLp2 = this.ctx.createBiquadFilter();
+    this.deEsserLowLp2.type = "lowpass";
+    this.deEsserLowLp2.Q.value = CROSSOVER_Q;
+    this.deEsserLowLp1.connect(this.deEsserLowLp2);
+    this.deEsserLowLp2.connect(this.deEsserOutput);
+
+    this.deEsserHighHp1 = this.ctx.createBiquadFilter();
+    this.deEsserHighHp1.type = "highpass";
+    this.deEsserHighHp1.Q.value = CROSSOVER_Q;
+    this.deEsserHighHp2 = this.ctx.createBiquadFilter();
+    this.deEsserHighHp2.type = "highpass";
+    this.deEsserHighHp2.Q.value = CROSSOVER_Q;
+
+    this.deEsserCompressor = this.ctx.createDynamicsCompressor();
+    this.deEsserCompressor.knee.value = 4;
+    this.deEsserCompressor.attack.value = 0.001;
+    this.deEsserCompressor.release.value = 0.05;
+
+    this.deEsserHighHp1.connect(this.deEsserHighHp2);
+    this.deEsserHighHp2.connect(this.deEsserCompressor);
+    this.deEsserCompressor.connect(this.deEsserOutput);
+
+    this.deEsserInput.connect(this.deEsserLowLp1);
+    this.deEsserInput.connect(this.deEsserHighHp1);
+
+    const deEsserFreq = initialDeEsser?.frequency ?? 6000;
+    this.setCrossoverFrequency(
+      deEsserFreq,
+      this.deEsserLowLp1,
+      this.deEsserLowLp2,
+      this.deEsserHighHp1,
+      this.deEsserHighHp2,
+    );
+    this.setDeEsserCompressorAmount(initialDeEsser?.amount ?? 50);
+
+    // --- Multiband compressor ---
+    this.mbInput = this.ctx.createGain();
+    this.mbInput.gain.value = 1;
+    this.mbOutput = this.ctx.createGain();
+    this.mbOutput.gain.value = 1;
+
+    this.mbLowLp1 = this.ctx.createBiquadFilter();
+    this.mbLowLp1.type = "lowpass";
+    this.mbLowLp1.Q.value = CROSSOVER_Q;
+    this.mbLowLp2 = this.ctx.createBiquadFilter();
+    this.mbLowLp2.type = "lowpass";
+    this.mbLowLp2.Q.value = CROSSOVER_Q;
+    this.mbLowLp1.connect(this.mbLowLp2);
+
+    this.mbSplit1Hp1 = this.ctx.createBiquadFilter();
+    this.mbSplit1Hp1.type = "highpass";
+    this.mbSplit1Hp1.Q.value = CROSSOVER_Q;
+    this.mbSplit1Hp2 = this.ctx.createBiquadFilter();
+    this.mbSplit1Hp2.type = "highpass";
+    this.mbSplit1Hp2.Q.value = CROSSOVER_Q;
+    this.mbSplit1Hp1.connect(this.mbSplit1Hp2);
+
+    this.mbMidLp1 = this.ctx.createBiquadFilter();
+    this.mbMidLp1.type = "lowpass";
+    this.mbMidLp1.Q.value = CROSSOVER_Q;
+    this.mbMidLp2 = this.ctx.createBiquadFilter();
+    this.mbMidLp2.type = "lowpass";
+    this.mbMidLp2.Q.value = CROSSOVER_Q;
+    this.mbMidLp1.connect(this.mbMidLp2);
+
+    this.mbHighHp1 = this.ctx.createBiquadFilter();
+    this.mbHighHp1.type = "highpass";
+    this.mbHighHp1.Q.value = CROSSOVER_Q;
+    this.mbHighHp2 = this.ctx.createBiquadFilter();
+    this.mbHighHp2.type = "highpass";
+    this.mbHighHp2.Q.value = CROSSOVER_Q;
+    this.mbHighHp1.connect(this.mbHighHp2);
+
+    this.mbLowComp = this.ctx.createDynamicsCompressor();
+    this.mbLowComp.knee.value = 6;
+    this.mbLowComp.attack.value = 0.02;
+    this.mbLowComp.release.value = 0.25;
+
+    this.mbMidComp = this.ctx.createDynamicsCompressor();
+    this.mbMidComp.knee.value = 6;
+    this.mbMidComp.attack.value = 0.01;
+    this.mbMidComp.release.value = 0.15;
+
+    this.mbHighComp = this.ctx.createDynamicsCompressor();
+    this.mbHighComp.knee.value = 6;
+    this.mbHighComp.attack.value = 0.003;
+    this.mbHighComp.release.value = 0.08;
+
+    this.mbInput.connect(this.mbLowLp1);
+    this.mbInput.connect(this.mbSplit1Hp1);
+    this.mbSplit1Hp2.connect(this.mbMidLp1);
+    this.mbSplit1Hp2.connect(this.mbHighHp1);
+
+    this.mbLowLp2.connect(this.mbLowComp);
+    this.mbMidLp2.connect(this.mbMidComp);
+    this.mbHighHp2.connect(this.mbHighComp);
+    this.mbLowComp.connect(this.mbOutput);
+    this.mbMidComp.connect(this.mbOutput);
+    this.mbHighComp.connect(this.mbOutput);
+
+    this.setCrossoverFrequency(200, this.mbLowLp1, this.mbLowLp2, this.mbSplit1Hp1, this.mbSplit1Hp2);
+    this.setCrossoverFrequency(2000, this.mbMidLp1, this.mbMidLp2, this.mbHighHp1, this.mbHighHp2);
+    this.setMultibandAmounts(
+      initialMultiband?.low ?? 35,
+      initialMultiband?.mid ?? 30,
+      initialMultiband?.high ?? 25,
+    );
 
     this.panner = this.ctx.createStereoPanner();
 
@@ -127,14 +334,35 @@ export class AudioBooster {
     this.outputGain.gain.value = 1;
     this.outputGain.connect(this.ctx.destination);
 
-    this.eqLow.connect(this.eqMid);
-    this.eqMid.connect(this.eqHigh);
+    this.eqSub.connect(this.eqBass);
+    this.eqBass.connect(this.eqMid);
+    this.eqMid.connect(this.eqPresence);
+    this.eqPresence.connect(this.eqTreble);
 
     this.rewireChain();
   }
 
+  /** Sets a matched Linkwitz-Riley crossover pair (two cascaded lowpass + two cascaded
+   * highpass biquads sharing the same frequency and Q) to split cleanly at `freq`. */
+  private setCrossoverFrequency(
+    freq: number,
+    lp1: BiquadFilterNode,
+    lp2: BiquadFilterNode,
+    hp1: BiquadFilterNode,
+    hp2: BiquadFilterNode,
+  ): void {
+    const t = this.ctx.currentTime;
+    lp1.frequency.setTargetAtTime(freq, t, 0.02);
+    lp2.frequency.setTargetAtTime(freq, t, 0.02);
+    hp1.frequency.setTargetAtTime(freq, t, 0.02);
+    hp2.frequency.setTargetAtTime(freq, t, 0.02);
+  }
+
   private rewireChain(): void {
-    this.eqHigh.disconnect();
+    this.eqTreble.disconnect();
+    this.notchFilter.disconnect();
+    this.deEsserOutput.disconnect();
+    this.mbOutput.disconnect();
     this.panner.disconnect();
     this.normalizerGain.disconnect();
     this.gainNode.disconnect();
@@ -147,12 +375,29 @@ export class AudioBooster {
     this.monoMerger.disconnect();
     if (this.noiseGateNode) this.noiseGateNode.disconnect();
 
-    const postEq: AudioNode = this.noiseGateEnabled && this.noiseGateNode ? this.noiseGateNode : this.eqHigh;
+    let node: AudioNode = this.eqTreble;
+
     if (this.noiseGateEnabled && this.noiseGateNode) {
-      this.eqHigh.connect(this.noiseGateNode);
+      node.connect(this.noiseGateNode);
+      node = this.noiseGateNode;
     }
 
-    postEq.connect(this.panner);
+    if (this.notchEnabled) {
+      node.connect(this.notchFilter);
+      node = this.notchFilter;
+    }
+
+    if (this.deEsserEnabled) {
+      node.connect(this.deEsserInput);
+      node = this.deEsserOutput;
+    }
+
+    if (this.mbCompressorEnabled) {
+      node.connect(this.mbInput);
+      node = this.mbOutput;
+    }
+
+    node.connect(this.panner);
     this.panner.connect(this.normalizerGain);
     this.normalizerGain.connect(this.gainNode);
 
@@ -177,7 +422,7 @@ export class AudioBooster {
     }
 
     if (this.normalizationEnabled && this.kHighpass) {
-      this.eqHigh.connect(this.kHighpass);
+      this.eqTreble.connect(this.kHighpass);
     }
   }
 
@@ -220,9 +465,55 @@ export class AudioBooster {
 
   setEq(eq: EqSettings): void {
     const t = this.ctx.currentTime;
-    this.eqLow.gain.setTargetAtTime(eq.bass, t, 0.03);
+    this.eqSub.gain.setTargetAtTime(eq.subBass, t, 0.03);
+    this.eqBass.gain.setTargetAtTime(eq.bass, t, 0.03);
     this.eqMid.gain.setTargetAtTime(eq.mid, t, 0.03);
-    this.eqHigh.gain.setTargetAtTime(eq.treble, t, 0.03);
+    this.eqPresence.gain.setTargetAtTime(eq.presence, t, 0.03);
+    this.eqTreble.gain.setTargetAtTime(eq.treble, t, 0.03);
+  }
+
+  setNotchFilter(settings: NotchFilterSettings): void {
+    this.notchFilter.frequency.setTargetAtTime(settings.frequency, this.ctx.currentTime, 0.02);
+    if (this.notchEnabled === settings.enabled) return;
+    this.notchEnabled = settings.enabled;
+    void this.rewireChainWithFade();
+  }
+
+  private setDeEsserCompressorAmount(amount: number): void {
+    const t = this.ctx.currentTime;
+    this.deEsserCompressor.threshold.setTargetAtTime(amountToThresholdDb(amount), t, 0.02);
+    this.deEsserCompressor.ratio.setTargetAtTime(amountToRatio(amount), t, 0.02);
+  }
+
+  setDeEsser(settings: DeEsserSettings): void {
+    this.setCrossoverFrequency(
+      settings.frequency,
+      this.deEsserLowLp1,
+      this.deEsserLowLp2,
+      this.deEsserHighHp1,
+      this.deEsserHighHp2,
+    );
+    this.setDeEsserCompressorAmount(settings.amount);
+    if (this.deEsserEnabled === settings.enabled) return;
+    this.deEsserEnabled = settings.enabled;
+    void this.rewireChainWithFade();
+  }
+
+  private setMultibandAmounts(low: number, mid: number, high: number): void {
+    const t = this.ctx.currentTime;
+    this.mbLowComp.threshold.setTargetAtTime(amountToThresholdDb(low), t, 0.05);
+    this.mbLowComp.ratio.setTargetAtTime(amountToRatio(low), t, 0.05);
+    this.mbMidComp.threshold.setTargetAtTime(amountToThresholdDb(mid), t, 0.05);
+    this.mbMidComp.ratio.setTargetAtTime(amountToRatio(mid), t, 0.05);
+    this.mbHighComp.threshold.setTargetAtTime(amountToThresholdDb(high), t, 0.05);
+    this.mbHighComp.ratio.setTargetAtTime(amountToRatio(high), t, 0.05);
+  }
+
+  setMultibandCompressor(settings: MultibandCompressorSettings): void {
+    this.setMultibandAmounts(settings.low, settings.mid, settings.high);
+    if (this.mbCompressorEnabled === settings.enabled) return;
+    this.mbCompressorEnabled = settings.enabled;
+    void this.rewireChainWithFade();
   }
 
   async setNoiseGateEnabled(enabled: boolean, threshold: number): Promise<void> {
@@ -329,14 +620,14 @@ export class AudioBooster {
   }
 
   getInputNode(): AudioNode {
-    return this.eqLow;
+    return this.eqSub;
   }
 
   attachStream(stream: MediaStream): boolean {
     try {
       const source = this.ctx.createMediaStreamSource(stream);
       source.connect(this.inputAnalyser);
-      source.connect(this.eqLow);
+      source.connect(this.eqSub);
       this.streamSources.add(source);
       return true;
     } catch (err) {
@@ -350,7 +641,7 @@ export class AudioBooster {
     try {
       const source = this.ctx.createMediaElementSource(el);
       source.connect(this.inputAnalyser);
-      source.connect(this.eqLow);
+      source.connect(this.eqSub);
       this.attached.add(el);
       el.dataset.soundEnhancerAttached = "true";
       return true;
@@ -403,6 +694,12 @@ export class AudioBooster {
     return { peak, rms, clipping: peak >= 0.995 };
   }
 
+  /**
+   * Groups the post-processing analyser's frequency-domain data into `bandCount` bands on a
+   * logarithmic scale (so low frequencies — which carry most of the perceptually relevant
+   * detail — get proportionally more bands than the sparse high end). Returns values in the
+   * 0..1 range, suitable for driving a bar-style spectrum visualizer.
+   */
   readSpectrum(bandCount: number = SPECTRUM_BAND_COUNT): number[] {
     this.analyser.getByteFrequencyData(this.freqBuffer);
 
@@ -432,10 +729,33 @@ export class AudioBooster {
   }
 
   destroy(): void {
-    this.eqLow.disconnect();
+    this.eqSub.disconnect();
+    this.eqBass.disconnect();
     this.eqMid.disconnect();
-    this.eqHigh.disconnect();
+    this.eqPresence.disconnect();
+    this.eqTreble.disconnect();
     this.noiseGateNode?.disconnect();
+    this.notchFilter.disconnect();
+    this.deEsserInput.disconnect();
+    this.deEsserOutput.disconnect();
+    this.deEsserLowLp1.disconnect();
+    this.deEsserLowLp2.disconnect();
+    this.deEsserHighHp1.disconnect();
+    this.deEsserHighHp2.disconnect();
+    this.deEsserCompressor.disconnect();
+    this.mbInput.disconnect();
+    this.mbOutput.disconnect();
+    this.mbLowLp1.disconnect();
+    this.mbLowLp2.disconnect();
+    this.mbSplit1Hp1.disconnect();
+    this.mbSplit1Hp2.disconnect();
+    this.mbMidLp1.disconnect();
+    this.mbMidLp2.disconnect();
+    this.mbHighHp1.disconnect();
+    this.mbHighHp2.disconnect();
+    this.mbLowComp.disconnect();
+    this.mbMidComp.disconnect();
+    this.mbHighComp.disconnect();
     this.panner.disconnect();
     this.normalizerGain.disconnect();
     this.gainNode.disconnect();

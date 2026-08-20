@@ -30,6 +30,9 @@ export async function getSiteSettings(origin: string): Promise<SiteSettings> {
     ...DEFAULT_SITE_SETTINGS,
     ...stored,
     eq: { ...DEFAULT_SITE_SETTINGS.eq, ...stored?.eq },
+    multibandCompressor: { ...DEFAULT_SITE_SETTINGS.multibandCompressor, ...stored?.multibandCompressor },
+    deEsser: { ...DEFAULT_SITE_SETTINGS.deEsser, ...stored?.deEsser },
+    notchFilter: { ...DEFAULT_SITE_SETTINGS.notchFilter, ...stored?.notchFilter },
   };
 }
 

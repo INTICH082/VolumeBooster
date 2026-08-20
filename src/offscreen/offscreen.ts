@@ -58,6 +58,9 @@ function applySettings(booster: AudioBooster, settings: SiteSettings): void {
   booster.setPan(settings.pan);
   void booster.setNoiseGateEnabled(settings.noiseGateEnabled, settings.noiseGateThreshold);
   void booster.setNormalizationEnabled(settings.normalizationEnabled, settings.targetLufs);
+  booster.setMultibandCompressor(settings.multibandCompressor);
+  booster.setDeEsser(settings.deEsser);
+  booster.setNotchFilter(settings.notchFilter);
 }
 
 async function startCapture(msg: StartCaptureMessage): Promise<void> {
@@ -100,7 +103,14 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
         : ""),
   );
 
-  const booster = new AudioBooster(msg.settings.gain, msg.settings.limiterEnabled, msg.settings.eq);
+  const booster = new AudioBooster(
+    msg.settings.gain,
+    msg.settings.limiterEnabled,
+    msg.settings.eq,
+    msg.settings.multibandCompressor,
+    msg.settings.deEsser,
+    msg.settings.notchFilter,
+  );
   await booster.resume();
   applySettings(booster, msg.settings);
 

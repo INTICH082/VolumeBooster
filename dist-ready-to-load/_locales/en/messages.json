@@ -65,6 +65,9 @@
   "effectsTitle": {
     "message": "Effects"
   },
+  "advancedTitle": {
+    "message": "Advanced"
+  },
   "footerTagline": {
     "message": "Made for better sound."
   },
@@ -76,6 +79,12 @@
   },
   "eqTreble": {
     "message": "Treble"
+  },
+  "eqSubBass": {
+    "message": "Sub"
+  },
+  "eqPresence": {
+    "message": "Presence"
   },
   "presetsLabel": {
     "message": "Presets"
@@ -130,6 +139,39 @@
   },
   "normalizationTarget": {
     "message": "Target"
+  },
+  "multibandToggleLabel": {
+    "message": "Multiband compressor"
+  },
+  "multibandLow": {
+    "message": "Low"
+  },
+  "multibandMid": {
+    "message": "Mid"
+  },
+  "multibandHigh": {
+    "message": "High"
+  },
+  "deesserToggleLabel": {
+    "message": "De-esser"
+  },
+  "deesserAmount": {
+    "message": "Amount"
+  },
+  "deesserFrequency": {
+    "message": "Split frequency"
+  },
+  "notchToggleLabel": {
+    "message": "Notch filter (remove a specific tone)"
+  },
+  "notchFrequency": {
+    "message": "Frequency"
+  },
+  "notchPreset50": {
+    "message": "50 Hz hum"
+  },
+  "notchPreset60": {
+    "message": "60 Hz hum"
   },
   "lufsReadout": {
     "message": "Loudness: $VALUE$ LUFS",
@@ -265,6 +307,18 @@
   },
   "effectLimiterOff": {
     "message": "limiter off"
+  },
+  "effectMultiband": {
+    "message": "multiband compressor"
+  },
+  "effectDeEsser": {
+    "message": "de-esser"
+  },
+  "effectNotch": {
+    "message": "notch @ $FREQ$ Hz",
+    "placeholders": {
+      "freq": { "content": "$1" }
+    }
   },
   "effectNone": {
     "message": "—"
