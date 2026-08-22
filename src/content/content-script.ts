@@ -1,8 +1,9 @@
 import { AudioBooster } from "../lib/audio-booster";
-import { getSiteSettings } from "../lib/storage";
+import { getSiteSettings, setSiteSettings } from "../lib/storage";
 import {
   gainToDb,
   gainToSlider,
+  sliderToGain,
   originFromUrl,
   type ExtensionMessage,
   type SiteSettings,
@@ -401,6 +402,46 @@ async function init(): Promise<void> {
       const el = event.target;
       if (!(el instanceof HTMLMediaElement) || !currentEnabled) return;
       void getSiteSettings(tabOrigin).then((s) => attachAll(s));
+    },
+    { capture: true },
+  );
+
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const isUp =
+        (event.code === "ArrowUp" || event.key === "ArrowUp" || event.key === "Up") &&
+        event.altKey &&
+        (event.shiftKey || !event.ctrlKey);
+      const isDown =
+        (event.code === "ArrowDown" || event.key === "ArrowDown" || event.key === "Down") &&
+        event.altKey &&
+        (event.shiftKey || !event.ctrlKey);
+
+      if (!isUp && !isDown) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      void (async () => {
+        const settings = await getSiteSettings(tabOrigin);
+        const currentSlider = gainToSlider(settings.gain);
+        const nextSlider = isUp
+          ? Math.min(5, currentSlider + 0.25)
+          : Math.max(0, currentSlider - 0.25);
+        const nextGain = sliderToGain(nextSlider);
+
+        booster?.setGain(nextGain);
+        showOsd(nextGain, settings.enabled);
+
+        const nextSettings = { ...settings, gain: nextGain };
+        await setSiteSettings(tabOrigin, nextSettings);
+      })();
     },
     { capture: true },
   );

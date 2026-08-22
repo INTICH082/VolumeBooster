@@ -19,16 +19,9 @@ function applyI18n(): void {
 }
 
 function updateLangButton(lang: SupportedLocale): void {
-  const flagEl = document.getElementById("lang-flag");
   const textEl = document.getElementById("lang-text");
-  if (flagEl && textEl) {
-    if (lang === "ru") {
-      flagEl.textContent = "🇬🇧";
-      textEl.textContent = "English";
-    } else {
-      flagEl.textContent = "🇷🇺";
-      textEl.textContent = "Русский";
-    }
+  if (textEl) {
+    textEl.textContent = lang === "ru" ? "English" : "Русский";
   }
 }
 
@@ -56,31 +49,38 @@ function initSearch(): void {
   if (!searchInput) return;
 
   const cards = Array.from(document.querySelectorAll<HTMLElement>(".card"));
-  const sections = Array.from(document.querySelectorAll<HTMLElement>(".section"));
 
   searchInput.addEventListener("input", () => {
     const query = searchInput.value.trim().toLowerCase();
 
     if (!query) {
-      cards.forEach((c) => c.classList.remove("is-hidden"));
-      sections.forEach((s) => s.classList.remove("is-hidden"));
+      cards.forEach((card) => {
+        card.classList.remove("is-hidden");
+        card.querySelectorAll<HTMLElement>(".item, .param-box").forEach((el) => el.classList.remove("is-hidden"));
+      });
       return;
     }
 
-    sections.forEach((section) => {
-      const sectionCards = Array.from(section.querySelectorAll<HTMLElement>(".card"));
+    cards.forEach((card) => {
+      const items = Array.from(card.querySelectorAll<HTMLElement>(".item, .param-box"));
       let visibleCount = 0;
 
-      sectionCards.forEach((card) => {
+      if (items.length === 0) {
         const text = card.textContent?.toLowerCase() ?? "";
-        const keywords = card.dataset.keywords?.toLowerCase() ?? "";
-        const matches = text.includes(query) || keywords.includes(query);
-
+        const matches = text.includes(query);
         card.classList.toggle("is-hidden", !matches);
+        return;
+      }
+
+      items.forEach((item) => {
+        const text = item.textContent?.toLowerCase() ?? "";
+        const keywords = item.dataset.keywords?.toLowerCase() ?? "";
+        const matches = text.includes(query) || keywords.includes(query);
+        item.classList.toggle("is-hidden", !matches);
         if (matches) visibleCount++;
       });
 
-      section.classList.toggle("is-hidden", visibleCount === 0);
+      card.classList.toggle("is-hidden", visibleCount === 0);
     });
   });
 }

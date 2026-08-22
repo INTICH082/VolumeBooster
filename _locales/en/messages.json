@@ -351,36 +351,36 @@
     "message": "Audio Guide & Feature Handbook"
   },
   "guidePageTitle": {
-    "message": "Sound Enhancer — User Handbook"
+    "message": "Sound Enhancer — Technical Handbook"
   },
   "guideHeading": {
     "message": "Audio Feature Guide"
   },
   "guideSubtitle": {
-    "message": "A simple and clear handbook explaining what each button, slider, and effect does"
+    "message": "Technical reference for controls, DSP modules, and operating modes."
   },
   "guideSearchPlaceholder": {
-    "message": "Search by feature or keyword (e.g. bass, limiter, lufs, 3D)..."
+    "message": "Search parameters (e.g. gain, limiter, lufs, equalizer, 3D, noise gate)..."
   },
-  "guideSecBasic": {
-    "message": "Essential Controls"
+  "guideSecGain": {
+    "message": "Core Volume & Safety"
   },
   "guideSecEq": {
-    "message": "5-Band Equalizer"
+    "message": "5-Band Parametric Equalizer"
   },
-  "guideSecEqIntro": {
-    "message": "The equalizer shapes the frequency balance of your sound: enhance vocals, reduce boominess, or add energy to music."
+  "guideSecPresets": {
+    "message": "Tuned Audio Presets"
   },
   "guideSecEffects": {
-    "message": "Enhancement Effects"
+    "message": "Enhancement & Spatial Effects"
   },
   "guideSecAdv": {
-    "message": "Advanced Audio Tools"
+    "message": "Advanced DSP Tools"
   },
-  "guideSecFeatures": {
-    "message": "Shortcuts & Smart Features"
+  "guideSecSystem": {
+    "message": "Shortcuts & System Features"
   },
   "guideFooter": {
-    "message": "Sound Enhancer — Crafted for perfect sound across all your browser tabs."
+    "message": "Sound Enhancer — User handbook and parameter reference."
   }
 }

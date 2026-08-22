@@ -216,9 +216,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || !tab.url) return;
-  const origin = originFromUrl(tab.url);
+  let [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) {
+    const fallback = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    tab = fallback[0];
+  }
+  if (!tab?.id) return;
+  const url = tab.url || (await chrome.tabs.get(tab.id).catch(() => null))?.url;
+  if (!url) return;
+  const origin = originFromUrl(url);
   const settings = await getSiteSettings(origin);
 
   // Steps happen in slider/percent space (25% per press) so the keyboard shortcuts feel

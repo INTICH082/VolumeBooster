@@ -924,6 +924,23 @@ async function init(): Promise<void> {
     void requestDeepCapture();
   });
 
+  window.addEventListener("keydown", (event) => {
+    const isUp =
+      (event.code === "ArrowUp" || event.key === "ArrowUp" || event.key === "Up") &&
+      (event.altKey || event.target === els.gainSlider);
+    const isDown =
+      (event.code === "ArrowDown" || event.key === "ArrowDown" || event.key === "Down") &&
+      (event.altKey || event.target === els.gainSlider);
+
+    if (isUp || isDown) {
+      if (event.altKey) event.preventDefault();
+      const current = Number(els.gainSlider.value);
+      const next = isUp ? Math.min(5, current + 0.25) : Math.max(0, current - 0.25);
+      els.gainSlider.value = String(next);
+      void applyGain(next);
+    }
+  });
+
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === "METER_UPDATE" && message.origin === origin) {
       renderMeter(message.spectrum, message.clipping, message.lufs, message.rms);
