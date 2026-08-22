@@ -61,6 +61,8 @@ function applySettings(booster: AudioBooster, settings: SiteSettings): void {
   booster.setMultibandCompressor(settings.multibandCompressor);
   booster.setDeEsser(settings.deEsser);
   booster.setNotchFilter(settings.notchFilter);
+  booster.setSpatialAudio(settings.spatialAudio);
+  booster.setBassSaturator(settings.bassSaturator);
 }
 
 async function startCapture(msg: StartCaptureMessage): Promise<void> {
@@ -110,6 +112,8 @@ async function startCapture(msg: StartCaptureMessage): Promise<void> {
     msg.settings.multibandCompressor,
     msg.settings.deEsser,
     msg.settings.notchFilter,
+    msg.settings.spatialAudio,
+    msg.settings.bassSaturator,
   );
   await booster.resume();
   applySettings(booster, msg.settings);

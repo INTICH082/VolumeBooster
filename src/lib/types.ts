@@ -35,6 +35,18 @@ export interface NotchFilterSettings {
   frequency: number;
 }
 
+export interface SpatialAudioSettings {
+  enabled: boolean;
+  /** 0..100 — stereo widening intensity (maps to 1.0x .. 2.2x side channel boost and cross-feed). */
+  width: number;
+}
+
+export interface BassSaturatorSettings {
+  enabled: boolean;
+  /** 0..100 — harmonic drive level added to the low frequencies. */
+  amount: number;
+}
+
 export interface SiteSettings {
   gain: number;
   enabled: boolean;
@@ -49,6 +61,8 @@ export interface SiteSettings {
   multibandCompressor: MultibandCompressorSettings;
   deEsser: DeEsserSettings;
   notchFilter: NotchFilterSettings;
+  spatialAudio: SpatialAudioSettings;
+  bassSaturator: BassSaturatorSettings;
 }
 
 export interface GlobalSettings {
@@ -83,6 +97,16 @@ export const DEFAULT_NOTCH_FILTER: NotchFilterSettings = {
   frequency: 60,
 };
 
+export const DEFAULT_SPATIAL_AUDIO: SpatialAudioSettings = {
+  enabled: false,
+  width: 50,
+};
+
+export const DEFAULT_BASS_SATURATOR: BassSaturatorSettings = {
+  enabled: false,
+  amount: 40,
+};
+
 export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
   defaultGain: 1,
   defaultLimiterEnabled: true,
@@ -107,6 +131,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   multibandCompressor: DEFAULT_MULTIBAND_COMPRESSOR,
   deEsser: DEFAULT_DEESSER,
   notchFilter: DEFAULT_NOTCH_FILTER,
+  spatialAudio: DEFAULT_SPATIAL_AUDIO,
+  bassSaturator: DEFAULT_BASS_SATURATOR,
 };
 
 export const MIN_TARGET_LUFS = -24;
@@ -225,7 +251,8 @@ export type ExtensionMessage =
   | { type: "GET_TAB_ORIGIN" }
   | { type: "TAB_ORIGIN_RESPONSE"; origin: string }
   | { type: "IS_CAPTURE_ACTIVE"; tabId: number }
-  | { type: "CAPTURE_ACTIVE_RESPONSE"; active: boolean };
+  | { type: "CAPTURE_ACTIVE_RESPONSE"; active: boolean }
+  | { type: "SHOW_OSD"; gain: number; enabled: boolean };
 
 export function originFromUrl(url: string): string {
   try {

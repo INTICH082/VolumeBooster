@@ -3,10 +3,12 @@ import {
   MAX_GAIN,
   MIN_GAIN,
   SPECTRUM_BAND_COUNT,
+  type BassSaturatorSettings,
   type DeEsserSettings,
   type EqSettings,
   type MultibandCompressorSettings,
   type NotchFilterSettings,
+  type SpatialAudioSettings,
 } from "./types";
 
 function sleep(ms: number): Promise<void> {
@@ -26,6 +28,20 @@ function buildSoftClipCurve(threshold = 0.8): Float32Array<ArrayBuffer> {
       const over = (ax - threshold) / (1 - threshold);
       curve[i] = sign * (threshold + (1 - threshold) * Math.tanh(over));
     }
+  }
+  return curve;
+}
+
+function buildBassHarmonicsCurve(): Float32Array<ArrayBuffer> {
+  const sampleCount = 2048;
+  const curve = new Float32Array(new ArrayBuffer(sampleCount * Float32Array.BYTES_PER_ELEMENT));
+  for (let i = 0; i < sampleCount; i++) {
+    const x = (i * 2) / sampleCount - 1;
+    // Harmonic distortion curve: generates rich even & odd harmonics (2nd and 3rd order)
+    const sinPart = Math.sin(x * Math.PI * 0.5);
+    const evenPart = x > 0 ? x * x * 0.25 : -x * x * 0.1;
+    const shaped = sinPart * 0.75 + evenPart;
+    curve[i] = Math.max(-1, Math.min(1, shaped));
   }
   return curve;
 }
@@ -77,6 +93,18 @@ export class AudioBooster {
   private readonly notchFilter: BiquadFilterNode;
   private notchEnabled = false;
 
+  // Psychoacoustic Bass Saturator — extracts sub-bass, synthesizes audible harmonic overtones
+  // (2nd/3rd harmonics) via non-linear saturation, and mixes back in for small speakers.
+  private readonly bassSatInput: GainNode;
+  private readonly bassSatOutput: GainNode;
+  private readonly bassSatLp: BiquadFilterNode;
+  private readonly bassSatHp: BiquadFilterNode;
+  private readonly bassSatShaper: WaveShaperNode;
+  private readonly bassSatPostHp: BiquadFilterNode;
+  private readonly bassSatPostLp: BiquadFilterNode;
+  private readonly bassSatGain: GainNode;
+  private bassSaturatorEnabled = false;
+
   // De-esser — splits off the sibilant band (default ~6 kHz and up) with a matched
   // Linkwitz-Riley crossover and compresses only that band, then sums back with the
   // untouched low band.
@@ -106,6 +134,19 @@ export class AudioBooster {
   private readonly mbMidComp: DynamicsCompressorNode;
   private readonly mbHighComp: DynamicsCompressorNode;
   private mbCompressorEnabled = false;
+
+  // 3D Spatial Audio — Mid/Side stereo widening matrix.
+  private readonly spatialInput: GainNode;
+  private readonly spatialOutput: GainNode;
+  private readonly spatialSplitter: ChannelSplitterNode;
+  private readonly spatialMerger: ChannelMergerNode;
+  private readonly midSumGainL: GainNode;
+  private readonly midSumGainR: GainNode;
+  private readonly sideSumGainL: GainNode;
+  private readonly sideInvertGainR: GainNode;
+  private readonly sideWidthGain: GainNode;
+  private readonly sideOutInvertR: GainNode;
+  private spatialAudioEnabled = false;
 
   private readonly panner: StereoPannerNode;
   private readonly normalizerGain: GainNode;
@@ -139,6 +180,8 @@ export class AudioBooster {
     initialMultiband?: MultibandCompressorSettings,
     initialDeEsser?: DeEsserSettings,
     initialNotch?: NotchFilterSettings,
+    initialSpatial?: SpatialAudioSettings,
+    initialBassSat?: BassSaturatorSettings,
   ) {
     this.ctx = new AudioContext();
     this.limiterEnabled = limiterEnabled;
@@ -294,6 +337,100 @@ export class AudioBooster {
       initialMultiband?.high ?? 25,
     );
 
+    // --- Psychoacoustic Bass Saturator ---
+    this.bassSatInput = this.ctx.createGain();
+    this.bassSatInput.gain.value = 1;
+    this.bassSatOutput = this.ctx.createGain();
+    this.bassSatOutput.gain.value = 1;
+
+    this.bassSatLp = this.ctx.createBiquadFilter();
+    this.bassSatLp.type = "lowpass";
+    this.bassSatLp.frequency.value = 140;
+    this.bassSatLp.Q.value = 1.0;
+
+    this.bassSatHp = this.ctx.createBiquadFilter();
+    this.bassSatHp.type = "highpass";
+    this.bassSatHp.frequency.value = 40;
+    this.bassSatHp.Q.value = 0.7;
+
+    this.bassSatShaper = this.ctx.createWaveShaper();
+    this.bassSatShaper.curve = buildBassHarmonicsCurve();
+    this.bassSatShaper.oversample = "2x";
+
+    this.bassSatPostHp = this.ctx.createBiquadFilter();
+    this.bassSatPostHp.type = "highpass";
+    this.bassSatPostHp.frequency.value = 80;
+    this.bassSatPostHp.Q.value = 0.7;
+
+    this.bassSatPostLp = this.ctx.createBiquadFilter();
+    this.bassSatPostLp.type = "lowpass";
+    this.bassSatPostLp.frequency.value = 350;
+    this.bassSatPostLp.Q.value = 1.0;
+
+    this.bassSatGain = this.ctx.createGain();
+    const initialBassAmount = initialBassSat?.amount ?? 40;
+    this.bassSatGain.gain.value = (initialBassAmount / 100) * 0.75;
+    this.bassSaturatorEnabled = initialBassSat?.enabled ?? false;
+
+    this.bassSatInput.connect(this.bassSatOutput); // dry path
+    this.bassSatInput.connect(this.bassSatLp);
+    this.bassSatLp.connect(this.bassSatHp);
+    this.bassSatHp.connect(this.bassSatShaper);
+    this.bassSatShaper.connect(this.bassSatPostHp);
+    this.bassSatPostHp.connect(this.bassSatPostLp);
+    this.bassSatPostLp.connect(this.bassSatGain);
+    this.bassSatGain.connect(this.bassSatOutput); // wet path
+
+    // --- 3D Spatial Audio (Mid-Side Expander) ---
+    this.spatialInput = this.ctx.createGain();
+    this.spatialInput.gain.value = 1;
+    this.spatialOutput = this.ctx.createGain();
+    this.spatialOutput.gain.value = 1;
+
+    this.spatialSplitter = this.ctx.createChannelSplitter(2);
+    this.spatialMerger = this.ctx.createChannelMerger(2);
+
+    this.midSumGainL = this.ctx.createGain();
+    this.midSumGainL.gain.value = 0.5;
+    this.midSumGainR = this.ctx.createGain();
+    this.midSumGainR.gain.value = 0.5;
+
+    this.sideSumGainL = this.ctx.createGain();
+    this.sideSumGainL.gain.value = 0.5;
+    this.sideInvertGainR = this.ctx.createGain();
+    this.sideInvertGainR.gain.value = -0.5;
+
+    this.sideWidthGain = this.ctx.createGain();
+    const initialWidth = initialSpatial?.width ?? 50;
+    this.sideWidthGain.gain.value = 1.0 + (initialWidth / 100) * 1.4;
+    this.spatialAudioEnabled = initialSpatial?.enabled ?? false;
+
+    this.sideOutInvertR = this.ctx.createGain();
+    this.sideOutInvertR.gain.value = -1;
+
+    this.spatialInput.connect(this.spatialSplitter);
+    this.spatialSplitter.connect(this.midSumGainL, 0);
+    this.spatialSplitter.connect(this.midSumGainR, 1);
+
+    this.spatialSplitter.connect(this.sideSumGainL, 0);
+    this.spatialSplitter.connect(this.sideInvertGainR, 1);
+    this.sideInvertGainR.connect(this.sideSumGainL);
+
+    this.sideSumGainL.connect(this.sideWidthGain);
+
+    // Left Out: Mid + Side
+    this.midSumGainL.connect(this.spatialMerger, 0, 0);
+    this.midSumGainR.connect(this.spatialMerger, 0, 0);
+    this.sideWidthGain.connect(this.spatialMerger, 0, 0);
+
+    // Right Out: Mid - Side
+    this.midSumGainL.connect(this.spatialMerger, 0, 1);
+    this.midSumGainR.connect(this.spatialMerger, 0, 1);
+    this.sideWidthGain.connect(this.sideOutInvertR);
+    this.sideOutInvertR.connect(this.spatialMerger, 0, 1);
+
+    this.spatialMerger.connect(this.spatialOutput);
+
     this.panner = this.ctx.createStereoPanner();
 
     this.normalizerGain = this.ctx.createGain();
@@ -361,8 +498,12 @@ export class AudioBooster {
   private rewireChain(): void {
     this.eqTreble.disconnect();
     this.notchFilter.disconnect();
+    this.bassSatInput.disconnect();
+    this.bassSatOutput.disconnect();
     this.deEsserOutput.disconnect();
     this.mbOutput.disconnect();
+    this.spatialInput.disconnect();
+    this.spatialOutput.disconnect();
     this.panner.disconnect();
     this.normalizerGain.disconnect();
     this.gainNode.disconnect();
@@ -387,6 +528,11 @@ export class AudioBooster {
       node = this.notchFilter;
     }
 
+    if (this.bassSaturatorEnabled) {
+      node.connect(this.bassSatInput);
+      node = this.bassSatOutput;
+    }
+
     if (this.deEsserEnabled) {
       node.connect(this.deEsserInput);
       node = this.deEsserOutput;
@@ -395,6 +541,11 @@ export class AudioBooster {
     if (this.mbCompressorEnabled) {
       node.connect(this.mbInput);
       node = this.mbOutput;
+    }
+
+    if (this.spatialAudioEnabled) {
+      node.connect(this.spatialInput);
+      node = this.spatialOutput;
     }
 
     node.connect(this.panner);
@@ -513,6 +664,26 @@ export class AudioBooster {
     this.setMultibandAmounts(settings.low, settings.mid, settings.high);
     if (this.mbCompressorEnabled === settings.enabled) return;
     this.mbCompressorEnabled = settings.enabled;
+    void this.rewireChainWithFade();
+  }
+
+  setSpatialAudio(settings: SpatialAudioSettings): void {
+    const t = this.ctx.currentTime;
+    const multiplier = 1.0 + (Math.max(0, Math.min(100, settings.width)) / 100) * 1.4;
+    this.sideWidthGain.gain.setTargetAtTime(multiplier, t, 0.03);
+
+    if (this.spatialAudioEnabled === settings.enabled) return;
+    this.spatialAudioEnabled = settings.enabled;
+    void this.rewireChainWithFade();
+  }
+
+  setBassSaturator(settings: BassSaturatorSettings): void {
+    const t = this.ctx.currentTime;
+    const mixGain = (Math.max(0, Math.min(100, settings.amount)) / 100) * 0.75;
+    this.bassSatGain.gain.setTargetAtTime(mixGain, t, 0.03);
+
+    if (this.bassSaturatorEnabled === settings.enabled) return;
+    this.bassSaturatorEnabled = settings.enabled;
     void this.rewireChainWithFade();
   }
 
@@ -740,6 +911,14 @@ export class AudioBooster {
     this.eqTreble.disconnect();
     this.noiseGateNode?.disconnect();
     this.notchFilter.disconnect();
+    this.bassSatInput.disconnect();
+    this.bassSatOutput.disconnect();
+    this.bassSatLp.disconnect();
+    this.bassSatHp.disconnect();
+    this.bassSatShaper.disconnect();
+    this.bassSatPostHp.disconnect();
+    this.bassSatPostLp.disconnect();
+    this.bassSatGain.disconnect();
     this.deEsserInput.disconnect();
     this.deEsserOutput.disconnect();
     this.deEsserLowLp1.disconnect();
@@ -760,6 +939,16 @@ export class AudioBooster {
     this.mbLowComp.disconnect();
     this.mbMidComp.disconnect();
     this.mbHighComp.disconnect();
+    this.spatialInput.disconnect();
+    this.spatialOutput.disconnect();
+    this.spatialSplitter.disconnect();
+    this.spatialMerger.disconnect();
+    this.midSumGainL.disconnect();
+    this.midSumGainR.disconnect();
+    this.sideSumGainL.disconnect();
+    this.sideInvertGainR.disconnect();
+    this.sideWidthGain.disconnect();
+    this.sideOutInvertR.disconnect();
     this.panner.disconnect();
     this.normalizerGain.disconnect();
     this.gainNode.disconnect();

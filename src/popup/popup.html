@@ -133,6 +133,24 @@
             <input type="range" id="target-lufs" min="-24" max="-6" step="1" value="-16" />
             <output class="sub-row__value" id="target-lufs-value">-16</output>
           </div>
+          <label class="mini-row">
+            <span><i class="opt-icon opt-icon--spatial" aria-hidden="true"></i><span data-i18n="spatialAudioToggleLabel">3D Spatial Audio</span></span>
+            <span class="switch switch--sm"><input type="checkbox" id="spatial-toggle" /><span class="switch__track"><span class="switch__thumb"></span></span></span>
+          </label>
+          <div class="sub-row" id="spatial-row" hidden>
+            <span class="sub-row__label" data-i18n="spatialAudioWidth">Stereo Width</span>
+            <input type="range" id="spatial-width" min="0" max="100" step="5" value="50" />
+            <output class="sub-row__value" id="spatial-width-value">50%</output>
+          </div>
+          <label class="mini-row">
+            <span><i class="opt-icon opt-icon--bass-sat" aria-hidden="true"></i><span data-i18n="bassSaturatorToggleLabel">Bass Saturator (Harmonics)</span></span>
+            <span class="switch switch--sm"><input type="checkbox" id="bass-sat-toggle" /><span class="switch__track"><span class="switch__thumb"></span></span></span>
+          </label>
+          <div class="sub-row" id="bass-sat-row" hidden>
+            <span class="sub-row__label" data-i18n="bassSaturatorAmount">Intensity</span>
+            <input type="range" id="bass-sat-amount" min="0" max="100" step="5" value="40" />
+            <output class="sub-row__value" id="bass-sat-amount-value">40%</output>
+          </div>
           <p class="lufs-readout" id="lufs-readout" hidden></p>
           <p class="clip-warning" id="clip-warning" data-i18n="clipWarning" role="status" hidden>
             ⚠ Signal is clipping — enable the limiter or lower the boost
@@ -211,6 +229,9 @@
       <footer class="footer" data-i18n-title="shortcutHint" title="⌥⇧↑ / ⌥⇧↓ — quick adjust">
         <span class="footer__tagline" data-i18n="footerTagline">Made for better sound.</span>
         <span class="footer__actions">
+          <button type="button" id="guide-link" class="icon-btn" data-i18n-title="guideLinkTitle" data-i18n-aria-label="guideLinkTitle" title="User guide" aria-label="User guide">
+            <i class="opt-icon opt-icon--book" aria-hidden="true"></i>
+          </button>
           <button type="button" id="reset-all-btn" class="icon-btn" data-i18n-title="resetAllBtnTitle" data-i18n-aria-label="resetAllBtnTitle" title="Reset all settings" aria-label="Reset all settings">
             <i class="opt-icon opt-icon--reset-all" aria-hidden="true"></i>
           </button>

@@ -1,6 +1,12 @@
 import { AudioBooster } from "../lib/audio-booster";
 import { getSiteSettings } from "../lib/storage";
-import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
+import {
+  gainToDb,
+  gainToSlider,
+  originFromUrl,
+  type ExtensionMessage,
+  type SiteSettings,
+} from "../lib/types";
 
 let tabOrigin = originFromUrl(location.href);
 
@@ -9,6 +15,186 @@ let meterInterval: number | undefined;
 let currentEnabled = true;
 let hintSent = false;
 let usingDeepCapture = false;
+
+let osdContainer: HTMLDivElement | null = null;
+let osdValueEl: HTMLElement | null = null;
+let osdBarEl: HTMLElement | null = null;
+let osdIconEl: HTMLElement | null = null;
+let osdDbEl: HTMLElement | null = null;
+let osdHideTimer: number | undefined;
+
+function ensureOsd(): void {
+  if (osdContainer) return;
+  if (!document.body && !document.documentElement) return;
+
+  const host = document.createElement("div");
+  host.id = "sound-enhancer-osd-host";
+  host.style.position = "fixed";
+  host.style.top = "0";
+  host.style.left = "0";
+  host.style.width = "100%";
+  host.style.height = "0";
+  host.style.overflow = "visible";
+  host.style.zIndex = "2147483647";
+  host.style.pointerEvents = "none";
+
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = `
+    <style>
+      .se-osd {
+        position: fixed;
+        top: 28px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-14px) scale(0.96);
+        background: rgba(15, 18, 26, 0.88);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(0,0,0,0.2);
+        border-radius: 14px;
+        padding: 10px 18px;
+        color: #f1f5f9;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 170px;
+        opacity: 0;
+        transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        box-sizing: border-box;
+      }
+      .se-osd.is-visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+      .se-osd-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .se-osd-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .se-osd-icon {
+        font-size: 16px;
+        line-height: 1;
+      }
+      .se-osd-title {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+      }
+      .se-osd-val-box {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+      }
+      .se-osd-value {
+        font-size: 15px;
+        font-weight: 700;
+        color: #10b981;
+        font-variant-numeric: tabular-nums;
+      }
+      .se-osd-value.is-high {
+        color: #f59e0b;
+      }
+      .se-osd-value.is-max {
+        color: #ef4444;
+      }
+      .se-osd-db {
+        font-size: 10px;
+        color: #64748b;
+        font-variant-numeric: tabular-nums;
+      }
+      .se-osd-track {
+        background: rgba(255, 255, 255, 0.12);
+        height: 5px;
+        border-radius: 3px;
+        overflow: hidden;
+        width: 100%;
+      }
+      .se-osd-fill {
+        height: 100%;
+        border-radius: 3px;
+        background: #10b981;
+        width: 20%;
+        transition: width 0.08s ease-out, background-color 0.15s ease;
+      }
+      .se-osd-fill.is-high {
+        background: #f59e0b;
+      }
+      .se-osd-fill.is-max {
+        background: #ef4444;
+      }
+    </style>
+    <div class="se-osd" id="osd">
+      <div class="se-osd-top">
+        <div class="se-osd-left">
+          <span class="se-osd-icon" id="osd-icon">🔊</span>
+          <span class="se-osd-title">Sound Booster</span>
+        </div>
+        <div class="se-osd-val-box">
+          <span class="se-osd-value" id="osd-val">100%</span>
+          <span class="se-osd-db" id="osd-db">+0 dB</span>
+        </div>
+      </div>
+      <div class="se-osd-track">
+        <div class="se-osd-fill" id="osd-fill"></div>
+      </div>
+    </div>
+  `;
+
+  (document.body || document.documentElement).appendChild(host);
+  osdContainer = shadow.getElementById("osd") as HTMLDivElement;
+  osdValueEl = shadow.getElementById("osd-val");
+  osdBarEl = shadow.getElementById("osd-fill");
+  osdIconEl = shadow.getElementById("osd-icon");
+  osdDbEl = shadow.getElementById("osd-db");
+}
+
+function showOsd(gain: number, enabled: boolean): void {
+  ensureOsd();
+  if (!osdContainer || !osdValueEl || !osdBarEl || !osdIconEl || !osdDbEl) return;
+
+  const sliderVal = gainToSlider(gain);
+  const percent = Math.round(sliderVal * 100);
+  const db = gainToDb(gain);
+  const fillPct = Math.min(100, Math.max(0, (sliderVal / 5) * 100));
+
+  if (!enabled) {
+    osdIconEl.textContent = "🔇";
+    osdValueEl.textContent = "OFF";
+    osdValueEl.className = "se-osd-value";
+    osdDbEl.textContent = "";
+    osdBarEl.style.width = "0%";
+  } else {
+    osdIconEl.textContent = percent === 0 ? "🔈" : percent > 300 ? "🔊" : "🔉";
+    osdValueEl.textContent = `${percent}%`;
+    osdDbEl.textContent = db === -Infinity ? "-∞ dB" : `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB`;
+    osdBarEl.style.width = `${fillPct}%`;
+
+    const isHigh = percent > 250 && percent <= 350;
+    const isMax = percent > 350;
+
+    osdValueEl.className = `se-osd-value${isMax ? " is-max" : isHigh ? " is-high" : ""}`;
+    osdBarEl.className = `se-osd-fill${isMax ? " is-max" : isHigh ? " is-high" : ""}`;
+  }
+
+  osdContainer.classList.add("is-visible");
+
+  if (osdHideTimer !== undefined) {
+    window.clearTimeout(osdHideTimer);
+  }
+  osdHideTimer = window.setTimeout(() => {
+    osdHideTimer = undefined;
+    osdContainer?.classList.remove("is-visible");
+  }, 1300);
+}
 
 async function resolveTabOrigin(): Promise<void> {
   try {
@@ -53,6 +239,8 @@ function ensureBooster(settings: SiteSettings): AudioBooster {
       settings.multibandCompressor,
       settings.deEsser,
       settings.notchFilter,
+      settings.spatialAudio,
+      settings.bassSaturator,
     );
     booster.setPan(settings.pan);
     booster.setMono(settings.mono);
@@ -268,6 +456,12 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
       booster?.setMultibandCompressor(s.multibandCompressor);
       booster?.setDeEsser(s.deEsser);
       booster?.setNotchFilter(s.notchFilter);
+      booster?.setSpatialAudio(s.spatialAudio);
+      booster?.setBassSaturator(s.bassSaturator);
+      return false;
+    }
+    case "SHOW_OSD": {
+      showOsd(message.gain, message.enabled);
       return false;
     }
     case "SET_ENABLED": {

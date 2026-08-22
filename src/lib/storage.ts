@@ -17,8 +17,13 @@ async function safeSet(items: Record<string, unknown>): Promise<boolean> {
     await pickStorage().set(items);
     return true;
   } catch (err) {
-    console.warn("[SoundEnhancer] Failed to save settings (storage quota likely exceeded):", err);
-    return false;
+    try {
+      await chrome.storage.local.set(items);
+      return true;
+    } catch {
+      console.warn("[SoundEnhancer] Failed to save settings:", err);
+      return false;
+    }
   }
 }
 
@@ -33,12 +38,25 @@ export async function getSiteSettings(origin: string): Promise<SiteSettings> {
     multibandCompressor: { ...DEFAULT_SITE_SETTINGS.multibandCompressor, ...stored?.multibandCompressor },
     deEsser: { ...DEFAULT_SITE_SETTINGS.deEsser, ...stored?.deEsser },
     notchFilter: { ...DEFAULT_SITE_SETTINGS.notchFilter, ...stored?.notchFilter },
+    spatialAudio: { ...DEFAULT_SITE_SETTINGS.spatialAudio, ...stored?.spatialAudio },
+    bassSaturator: { ...DEFAULT_SITE_SETTINGS.bassSaturator, ...stored?.bassSaturator },
   };
 }
 
 export async function setSiteSettings(origin: string, settings: Partial<SiteSettings>): Promise<SiteSettings> {
   const current = await getSiteSettings(origin);
-  const next: SiteSettings = { ...current, ...settings };
+  const next: SiteSettings = {
+    ...current,
+    ...settings,
+    eq: settings.eq ? { ...current.eq, ...settings.eq } : current.eq,
+    multibandCompressor: settings.multibandCompressor
+      ? { ...current.multibandCompressor, ...settings.multibandCompressor }
+      : current.multibandCompressor,
+    deEsser: settings.deEsser ? { ...current.deEsser, ...settings.deEsser } : current.deEsser,
+    notchFilter: settings.notchFilter ? { ...current.notchFilter, ...settings.notchFilter } : current.notchFilter,
+    spatialAudio: settings.spatialAudio ? { ...current.spatialAudio, ...settings.spatialAudio } : current.spatialAudio,
+    bassSaturator: settings.bassSaturator ? { ...current.bassSaturator, ...settings.bassSaturator } : current.bassSaturator,
+  };
   await safeSet({ [SITE_PREFIX + origin]: next });
   return next;
 }

@@ -1,5 +1,5 @@
 import { MAX_DISPLAY_PERCENT, gainToSlider, originFromUrl, sliderToGain, type ExtensionMessage, type SiteSettings } from "../lib/types";
-import { getGlobalSettings, getSiteSettings } from "../lib/storage";
+import { getGlobalSettings, getSiteSettings, setSiteSettings } from "../lib/storage";
 import { logDiagnostic, describeError } from "../lib/diagnostics";
 
 const OFFSCREEN_PATH = "offscreen/offscreen.html";
@@ -230,8 +230,16 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (command === "decrease-gain") nextSlider = Math.max(0, currentSlider - 0.25);
   const nextGain = sliderToGain(nextSlider);
 
-  await applySettingsToTab(tab.id, origin, { ...settings, gain: nextGain });
+  const nextSettings = { ...settings, gain: nextGain };
+  await setSiteSettings(origin, nextSettings);
+  await applySettingsToTab(tab.id, origin, nextSettings);
   await maybeRecoverDeepCapture(tab.id, origin);
+
+  chrome.tabs.sendMessage(tab.id, {
+    type: "SHOW_OSD",
+    gain: nextGain,
+    enabled: settings.enabled,
+  } satisfies ExtensionMessage).catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {

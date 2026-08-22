@@ -140,6 +140,18 @@
   "normalizationTarget": {
     "message": "Target"
   },
+  "spatialAudioToggleLabel": {
+    "message": "3D Spatial Audio (Surround)"
+  },
+  "spatialAudioWidth": {
+    "message": "Stereo width"
+  },
+  "bassSaturatorToggleLabel": {
+    "message": "Bass Saturator (Harmonics)"
+  },
+  "bassSaturatorAmount": {
+    "message": "Intensity"
+  },
   "multibandToggleLabel": {
     "message": "Multiband compressor"
   },
@@ -334,5 +346,41 @@
     "placeholders": {
       "value": { "content": "$1" }
     }
+  },
+  "guideLinkTitle": {
+    "message": "Audio Guide & Feature Handbook"
+  },
+  "guidePageTitle": {
+    "message": "Sound Enhancer — User Handbook"
+  },
+  "guideHeading": {
+    "message": "Audio Feature Guide"
+  },
+  "guideSubtitle": {
+    "message": "A simple and clear handbook explaining what each button, slider, and effect does"
+  },
+  "guideSearchPlaceholder": {
+    "message": "Search by feature or keyword (e.g. bass, limiter, lufs, 3D)..."
+  },
+  "guideSecBasic": {
+    "message": "Essential Controls"
+  },
+  "guideSecEq": {
+    "message": "5-Band Equalizer"
+  },
+  "guideSecEqIntro": {
+    "message": "The equalizer shapes the frequency balance of your sound: enhance vocals, reduce boominess, or add energy to music."
+  },
+  "guideSecEffects": {
+    "message": "Enhancement Effects"
+  },
+  "guideSecAdv": {
+    "message": "Advanced Audio Tools"
+  },
+  "guideSecFeatures": {
+    "message": "Shortcuts & Smart Features"
+  },
+  "guideFooter": {
+    "message": "Sound Enhancer — Crafted for perfect sound across all your browser tabs."
   }
 }

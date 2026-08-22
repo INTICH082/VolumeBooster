@@ -28,6 +28,7 @@ const esmContext = await esbuild.context({
     "src/offscreen/offscreen.ts",
     "src/popup/popup.ts",
     "src/options/options.ts",
+    "src/guide/guide.ts",
   ],
   minify: !watch,
 });

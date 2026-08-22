@@ -1,6 +1,7 @@
 import { getAllSiteSettings, getGlobalSettings, getSiteSettings, removeSiteSettings, setGlobalSettings, setSiteSettings } from "../lib/storage";
 import {
   AUDIO_PRESETS,
+  DEFAULT_SITE_SETTINGS,
   GAIN_WARNING_PERCENT,
   SPECTRUM_BAND_COUNT,
   gainToDb,
@@ -75,6 +76,14 @@ const els = {
   normalizationRow: document.getElementById("normalization-row") as HTMLElement,
   targetLufs: document.getElementById("target-lufs") as HTMLInputElement,
   targetLufsValue: document.getElementById("target-lufs-value") as HTMLOutputElement,
+  spatialToggle: document.getElementById("spatial-toggle") as HTMLInputElement,
+  spatialRow: document.getElementById("spatial-row") as HTMLElement,
+  spatialWidth: document.getElementById("spatial-width") as HTMLInputElement,
+  spatialWidthValue: document.getElementById("spatial-width-value") as HTMLOutputElement,
+  bassSatToggle: document.getElementById("bass-sat-toggle") as HTMLInputElement,
+  bassSatRow: document.getElementById("bass-sat-row") as HTMLElement,
+  bassSatAmount: document.getElementById("bass-sat-amount") as HTMLInputElement,
+  bassSatAmountValue: document.getElementById("bass-sat-amount-value") as HTMLOutputElement,
   lufsReadout: document.getElementById("lufs-readout") as HTMLElement,
   originLabel: document.getElementById("origin-label") as HTMLElement,
   captureNote: document.getElementById("capture-note") as HTMLElement,
@@ -125,6 +134,7 @@ const els = {
   notchPreset60: document.getElementById("notch-preset-60") as HTMLButtonElement,
   meterBars: document.getElementById("meter-bars") as HTMLElement,
   clipWarning: document.getElementById("clip-warning") as HTMLElement,
+  guideLink: document.getElementById("guide-link") as HTMLButtonElement,
   optionsLink: document.getElementById("options-link") as HTMLButtonElement,
   resetAllBtn: document.getElementById("reset-all-btn") as HTMLButtonElement,
   presets: buildPresetButtons(),
@@ -162,33 +172,82 @@ async function toggleLanguage(): Promise<void> {
   updateLangToggleIcon(next);
 }
 
+interface MeterBarNode {
+  bar: HTMLElement;
+  fill: HTMLElement;
+  peak: HTMLElement;
+}
+const meterBarNodes: MeterBarNode[] = [];
+const peakHoldLevels: number[] = new Array(METER_BAR_COUNT).fill(0);
+
 function buildMeterBars(): void {
   els.meterBars.innerHTML = "";
+  meterBarNodes.length = 0;
   for (let i = 0; i < METER_BAR_COUNT; i++) {
     const bar = document.createElement("div");
     bar.className = "meter-bar";
+
+    const fill = document.createElement("div");
+    fill.className = "meter-bar__fill";
+
+    const peak = document.createElement("div");
+    peak.className = "meter-bar__peak";
+
+    bar.appendChild(fill);
+    bar.appendChild(peak);
     els.meterBars.appendChild(bar);
+
+    meterBarNodes.push({ bar, fill, peak });
   }
 }
 
-function renderMeter(spectrum: number[], clipping: boolean, lufs: number | null): void {
-  const bars = els.meterBars.children;
-  for (let i = 0; i < bars.length; i++) {
-    const bar = bars[i] as HTMLElement;
-    const value = Math.min(1, Math.max(0, spectrum[i] ?? 0));
-    // A gentle perceptual curve (sqrt-ish) keeps quiet/mid-level detail visible instead of
-    // everything below ~40% amplitude collapsing to a sliver.
-    const height = 2 + Math.pow(value, 0.65) * 38;
-    bar.style.height = `${height.toFixed(1)}px`;
-    bar.style.background =
-      value < 0.015
-        ? "var(--line)"
-        : value > 0.82
-          ? "var(--hot)"
-          : value > 0.55
-            ? "var(--accent)"
-            : "var(--safe)";
+function renderMeter(spectrum: number[], clipping: boolean, lufs: number | null, rms = 0): void {
+  for (let i = 0; i < meterBarNodes.length; i++) {
+    const node = meterBarNodes[i];
+    if (!node) continue;
+    const { fill, peak } = node;
+    const rawVal = Math.min(1, Math.max(0, spectrum[i] ?? 0));
+    const isQuiet = rawVal < 0.015;
+
+    // Perceptual curve for smooth bar height
+    const height = isQuiet ? 2 : 2 + Math.pow(rawVal, 0.65) * 36;
+    fill.style.height = `${height.toFixed(1)}px`;
+    fill.style.opacity = isQuiet ? "0.35" : "0.95";
+    if (rawVal > 0.85) {
+      fill.style.background = "var(--hot)";
+    } else if (rawVal > 0.55) {
+      fill.style.background = "var(--accent)";
+    } else {
+      fill.style.background = "var(--safe)";
+    }
+
+    // Peak-hold decay logic
+    const currentPeak = peakHoldLevels[i] ?? 0;
+    if (rawVal >= currentPeak) {
+      peakHoldLevels[i] = rawVal;
+    } else {
+      peakHoldLevels[i] = Math.max(0, currentPeak - 0.04);
+    }
+
+    const peakVal = peakHoldLevels[i] ?? 0;
+    const peakHeight = peakVal < 0.015 ? 2 : 2 + Math.pow(peakVal, 0.65) * 36;
+    peak.style.bottom = `${peakHeight.toFixed(1)}px`;
+    peak.style.opacity = peakVal > 0.03 ? "0.9" : "0";
+
+    if (peakVal > 0.85) {
+      peak.style.background = "var(--hot)";
+      peak.style.boxShadow = "0 0 4px rgba(224, 65, 61, 0.8)";
+    } else if (peakVal > 0.55) {
+      peak.style.background = "var(--accent)";
+      peak.style.boxShadow = "0 0 3px rgba(46, 103, 224, 0.6)";
+    } else {
+      peak.style.background = "var(--safe)";
+      peak.style.boxShadow = "0 0 3px rgba(31, 184, 118, 0.6)";
+    }
   }
+
+  // Audio-reactive status dot pulsation
+  updateStatusDot(els.enabledToggle.checked, rms, clipping);
 
   clipStreak = clipping ? clipStreak + 1 : Math.max(0, clipStreak - 1);
   els.clipWarning.hidden = clipStreak < 3;
@@ -256,8 +315,34 @@ function formatDb(value: number): string {
   return `${value > 0 ? "+" : ""}${value}`;
 }
 
-function updateStatusDot(enabled: boolean): void {
+function updateStatusDot(enabled: boolean, rms = 0, clipping = false): void {
   els.statusDot.classList.toggle("is-off", !enabled);
+  if (!enabled) {
+    els.statusDot.classList.remove("is-clipping");
+    els.statusDot.style.transform = "scale(1)";
+    els.statusDot.style.boxShadow = "none";
+    return;
+  }
+
+  if (clipping) {
+    els.statusDot.classList.add("is-clipping");
+    els.statusDot.style.transform = "scale(1.35)";
+    els.statusDot.style.boxShadow = "0 0 10px rgba(224, 65, 61, 0.9)";
+    return;
+  }
+
+  els.statusDot.classList.remove("is-clipping");
+  if (rms > 0.003) {
+    const energy = Math.min(1, rms * 3.5);
+    const scale = (1 + energy * 0.45).toFixed(2);
+    const glow = (4 + energy * 8).toFixed(1);
+    const alpha = (0.35 + energy * 0.55).toFixed(2);
+    els.statusDot.style.transform = `scale(${scale})`;
+    els.statusDot.style.boxShadow = `0 0 ${glow}px rgba(31, 184, 118, ${alpha})`;
+  } else {
+    els.statusDot.style.transform = "scale(1)";
+    els.statusDot.style.boxShadow = "0 0 4px rgba(31, 184, 118, 0.35)";
+  }
 }
 
 function updatePanReadout(pan: number): void {
@@ -291,6 +376,16 @@ function populateAdvancedControls(settings: SiteSettings): void {
   els.notchRow.hidden = !settings.notchFilter.enabled;
   els.notchFrequency.value = String(settings.notchFilter.frequency);
   els.notchFrequencyValue.textContent = `${settings.notchFilter.frequency} Hz`;
+
+  els.spatialToggle.checked = settings.spatialAudio.enabled;
+  els.spatialRow.hidden = !settings.spatialAudio.enabled;
+  els.spatialWidth.value = String(settings.spatialAudio.width);
+  els.spatialWidthValue.textContent = `${settings.spatialAudio.width}%`;
+
+  els.bassSatToggle.checked = settings.bassSaturator.enabled;
+  els.bassSatRow.hidden = !settings.bassSaturator.enabled;
+  els.bassSatAmount.value = String(settings.bassSaturator.amount);
+  els.bassSatAmountValue.textContent = `${settings.bassSaturator.amount}%`;
 }
 
 function updateActivePresetHighlight(settings: SiteSettings): void {
@@ -306,6 +401,49 @@ function updateActivePresetHighlight(settings: SiteSettings): void {
   );
   for (const btn of els.presets) {
     btn.classList.toggle("is-active", btn.dataset.preset === matched?.id);
+  }
+}
+
+let currentSettings: SiteSettings = { ...DEFAULT_SITE_SETTINGS };
+let saveDebounceTimer: number | undefined;
+
+function persistSettingsDebounced(): void {
+  if (saveDebounceTimer !== undefined) {
+    window.clearTimeout(saveDebounceTimer);
+  }
+  saveDebounceTimer = window.setTimeout(() => {
+    saveDebounceTimer = undefined;
+    void setSiteSettings(origin, currentSettings);
+  }, 100);
+}
+
+function flushPersistSettings(): void {
+  if (saveDebounceTimer !== undefined) {
+    window.clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = undefined;
+  }
+  void setSiteSettings(origin, currentSettings);
+}
+
+async function updateAndSyncSettings(partial: Partial<SiteSettings>, immediatePersist = false): Promise<void> {
+  currentSettings = {
+    ...currentSettings,
+    ...partial,
+    eq: partial.eq ? { ...currentSettings.eq, ...partial.eq } : currentSettings.eq,
+    multibandCompressor: partial.multibandCompressor
+      ? { ...currentSettings.multibandCompressor, ...partial.multibandCompressor }
+      : currentSettings.multibandCompressor,
+    deEsser: partial.deEsser ? { ...currentSettings.deEsser, ...partial.deEsser } : currentSettings.deEsser,
+    notchFilter: partial.notchFilter ? { ...currentSettings.notchFilter, ...partial.notchFilter } : currentSettings.notchFilter,
+  };
+
+  updateActivePresetHighlight(currentSettings);
+  await syncSettings(currentSettings);
+
+  if (immediatePersist) {
+    flushPersistSettings();
+  } else {
+    persistSettingsDebounced();
   }
 }
 
@@ -331,9 +469,7 @@ async function sendToActiveTab(message: ExtensionMessage): Promise<void> {
 async function applyGain(sliderValue: number): Promise<void> {
   const gain = sliderToGain(sliderValue);
   updateGainReadout(gain);
-  const updated = await setSiteSettings(origin, { gain });
-  updateActivePresetHighlight(updated);
-  await syncSettings(updated);
+  await updateAndSyncSettings({ gain });
 }
 
 async function applyEq(): Promise<void> {
@@ -345,30 +481,28 @@ async function applyEq(): Promise<void> {
     treble: Number(els.eqTreble.value),
   };
   updateEqReadout(eq);
-  const updated = await setSiteSettings(origin, { eq });
-  updateActivePresetHighlight(updated);
-  await syncSettings(updated);
+  await updateAndSyncSettings({ eq });
 }
 
 async function applyPreset(presetId: string): Promise<void> {
   const preset = AUDIO_PRESETS.find((p) => p.id === presetId);
   if (!preset) return;
 
-  const updated = await setSiteSettings(origin, {
-    gain: preset.gain,
-    eq: preset.eq,
-    noiseGateEnabled: preset.noiseGateEnabled,
-    noiseGateThreshold: preset.noiseGateThreshold,
-  });
+  updateGainReadout(preset.gain);
+  updateEqReadout(preset.eq);
+  els.noiseGateToggle.checked = preset.noiseGateEnabled;
+  els.noiseGateRow.hidden = !preset.noiseGateEnabled;
+  els.noiseGateThreshold.value = String(preset.noiseGateThreshold);
 
-  updateGainReadout(updated.gain);
-  updateEqReadout(updated.eq);
-  els.noiseGateToggle.checked = updated.noiseGateEnabled;
-  els.noiseGateRow.hidden = !updated.noiseGateEnabled;
-  els.noiseGateThreshold.value = String(updated.noiseGateThreshold);
-  updateActivePresetHighlight(updated);
-
-  await syncSettings(updated);
+  await updateAndSyncSettings(
+    {
+      gain: preset.gain,
+      eq: preset.eq,
+      noiseGateEnabled: preset.noiseGateEnabled,
+      noiseGateThreshold: preset.noiseGateThreshold,
+    },
+    true,
+  );
 }
 
 async function applyMultibandCompressor(): Promise<void> {
@@ -381,8 +515,7 @@ async function applyMultibandCompressor(): Promise<void> {
   els.multibandLowValue.textContent = `${multibandCompressor.low}%`;
   els.multibandMidValue.textContent = `${multibandCompressor.mid}%`;
   els.multibandHighValue.textContent = `${multibandCompressor.high}%`;
-  const updated = await setSiteSettings(origin, { multibandCompressor });
-  await syncSettings(updated);
+  await updateAndSyncSettings({ multibandCompressor });
 }
 
 async function applyDeEsser(): Promise<void> {
@@ -393,8 +526,7 @@ async function applyDeEsser(): Promise<void> {
   };
   els.deesserAmountValue.textContent = `${deEsser.amount}%`;
   els.deesserFrequencyValue.textContent = `${deEsser.frequency} Hz`;
-  const updated = await setSiteSettings(origin, { deEsser });
-  await syncSettings(updated);
+  await updateAndSyncSettings({ deEsser });
 }
 
 async function applyNotchFilter(presetFrequency?: number): Promise<void> {
@@ -404,8 +536,25 @@ async function applyNotchFilter(presetFrequency?: number): Promise<void> {
     frequency: Number(els.notchFrequency.value),
   };
   els.notchFrequencyValue.textContent = `${notchFilter.frequency} Hz`;
-  const updated = await setSiteSettings(origin, { notchFilter });
-  await syncSettings(updated);
+  await updateAndSyncSettings({ notchFilter });
+}
+
+async function applySpatialAudio(): Promise<void> {
+  const spatialAudio = {
+    enabled: els.spatialToggle.checked,
+    width: Number(els.spatialWidth.value),
+  };
+  els.spatialWidthValue.textContent = `${spatialAudio.width}%`;
+  await updateAndSyncSettings({ spatialAudio });
+}
+
+async function applyBassSaturator(): Promise<void> {
+  const bassSaturator = {
+    enabled: els.bassSatToggle.checked,
+    amount: Number(els.bassSatAmount.value),
+  };
+  els.bassSatAmountValue.textContent = `${bassSaturator.amount}%`;
+  await updateAndSyncSettings({ bassSaturator });
 }
 
 async function checkDeepCaptureStatus(): Promise<void> {
@@ -502,31 +651,31 @@ async function resetAllSettings(): Promise<void> {
     const all = await getAllSiteSettings();
     await Promise.all(Object.keys(all).map((o) => removeSiteSettings(o)));
 
-    const settings = await getSiteSettings(origin);
+    currentSettings = await getSiteSettings(origin);
 
-    els.enabledToggle.checked = settings.enabled;
-    els.limiterToggle.checked = settings.limiterEnabled;
-    els.monoToggle.checked = settings.mono;
-    updatePanReadout(settings.pan);
-    els.noiseGateToggle.checked = settings.noiseGateEnabled;
-    els.noiseGateRow.hidden = !settings.noiseGateEnabled;
-    els.noiseGateThreshold.value = String(settings.noiseGateThreshold);
-    els.normalizationToggle.checked = settings.normalizationEnabled;
-    els.normalizationRow.hidden = !settings.normalizationEnabled;
-    els.targetLufs.value = String(settings.targetLufs);
-    els.targetLufsValue.textContent = String(settings.targetLufs);
-    updateGainReadout(settings.gain);
-    updateEqReadout(settings.eq);
-    populateAdvancedControls(settings);
-    updateActivePresetHighlight(settings);
-    setControlsDisabled(!settings.enabled);
-    updateStatusDot(settings.enabled);
+    els.enabledToggle.checked = currentSettings.enabled;
+    els.limiterToggle.checked = currentSettings.limiterEnabled;
+    els.monoToggle.checked = currentSettings.mono;
+    updatePanReadout(currentSettings.pan);
+    els.noiseGateToggle.checked = currentSettings.noiseGateEnabled;
+    els.noiseGateRow.hidden = !currentSettings.noiseGateEnabled;
+    els.noiseGateThreshold.value = String(currentSettings.noiseGateThreshold);
+    els.normalizationToggle.checked = currentSettings.normalizationEnabled;
+    els.normalizationRow.hidden = !currentSettings.normalizationEnabled;
+    els.targetLufs.value = String(currentSettings.targetLufs);
+    els.targetLufsValue.textContent = String(currentSettings.targetLufs);
+    updateGainReadout(currentSettings.gain);
+    updateEqReadout(currentSettings.eq);
+    populateAdvancedControls(currentSettings);
+    updateActivePresetHighlight(currentSettings);
+    setControlsDisabled(!currentSettings.enabled);
+    updateStatusDot(currentSettings.enabled);
     els.eqDetails.open = false;
     els.effectsDetails.open = false;
     els.advancedDetails.open = false;
 
-    await sendToActiveTab({ type: "SET_ENABLED", origin, enabled: settings.enabled });
-    await syncSettings(settings);
+    await sendToActiveTab({ type: "SET_ENABLED", origin, enabled: currentSettings.enabled });
+    await syncSettings(currentSettings);
     await checkDeepCaptureStatus();
   } finally {
     els.resetAllBtn.disabled = false;
@@ -590,45 +739,47 @@ async function init(): Promise<void> {
 
   els.originLabel.textContent = origin;
 
-  const settings = await getSiteSettings(origin);
-  els.enabledToggle.checked = settings.enabled;
-  els.limiterToggle.checked = settings.limiterEnabled;
-  els.monoToggle.checked = settings.mono;
-  els.panSlider.value = String(settings.pan);
-  updatePanReadout(settings.pan);
-  els.noiseGateToggle.checked = settings.noiseGateEnabled;
-  els.noiseGateRow.hidden = !settings.noiseGateEnabled;
-  els.noiseGateThreshold.value = String(settings.noiseGateThreshold);
-  els.normalizationToggle.checked = settings.normalizationEnabled;
-  els.normalizationRow.hidden = !settings.normalizationEnabled;
-  els.targetLufs.value = String(settings.targetLufs);
-  els.targetLufsValue.textContent = String(settings.targetLufs);
-  updateGainReadout(settings.gain);
-  updateEqReadout(settings.eq);
-  populateAdvancedControls(settings);
-  updateActivePresetHighlight(settings);
-  setControlsDisabled(!settings.enabled);
-  updateStatusDot(settings.enabled);
+  currentSettings = await getSiteSettings(origin);
+  els.enabledToggle.checked = currentSettings.enabled;
+  els.limiterToggle.checked = currentSettings.limiterEnabled;
+  els.monoToggle.checked = currentSettings.mono;
+  els.panSlider.value = String(currentSettings.pan);
+  updatePanReadout(currentSettings.pan);
+  els.noiseGateToggle.checked = currentSettings.noiseGateEnabled;
+  els.noiseGateRow.hidden = !currentSettings.noiseGateEnabled;
+  els.noiseGateThreshold.value = String(currentSettings.noiseGateThreshold);
+  els.normalizationToggle.checked = currentSettings.normalizationEnabled;
+  els.normalizationRow.hidden = !currentSettings.normalizationEnabled;
+  els.targetLufs.value = String(currentSettings.targetLufs);
+  els.targetLufsValue.textContent = String(currentSettings.targetLufs);
+  updateGainReadout(currentSettings.gain);
+  updateEqReadout(currentSettings.eq);
+  populateAdvancedControls(currentSettings);
+  updateActivePresetHighlight(currentSettings);
+  setControlsDisabled(!currentSettings.enabled);
+  updateStatusDot(currentSettings.enabled);
 
   if (
-    settings.eq.subBass !== 0 ||
-    settings.eq.bass !== 0 ||
-    settings.eq.mid !== 0 ||
-    settings.eq.presence !== 0 ||
-    settings.eq.treble !== 0
+    currentSettings.eq.subBass !== 0 ||
+    currentSettings.eq.bass !== 0 ||
+    currentSettings.eq.mid !== 0 ||
+    currentSettings.eq.presence !== 0 ||
+    currentSettings.eq.treble !== 0
   ) {
     els.eqDetails.open = true;
   }
   if (
-    !settings.limiterEnabled ||
-    settings.noiseGateEnabled ||
-    settings.mono ||
-    settings.pan !== 0 ||
-    settings.normalizationEnabled
+    !currentSettings.limiterEnabled ||
+    currentSettings.noiseGateEnabled ||
+    currentSettings.mono ||
+    currentSettings.pan !== 0 ||
+    currentSettings.normalizationEnabled ||
+    currentSettings.spatialAudio.enabled ||
+    currentSettings.bassSaturator.enabled
   ) {
     els.effectsDetails.open = true;
   }
-  if (settings.multibandCompressor.enabled || settings.deEsser.enabled || settings.notchFilter.enabled) {
+  if (currentSettings.multibandCompressor.enabled || currentSettings.deEsser.enabled || currentSettings.notchFilter.enabled) {
     els.advancedDetails.open = true;
   }
 
@@ -654,7 +805,7 @@ async function init(): Promise<void> {
     const enabled = els.enabledToggle.checked;
     setControlsDisabled(!enabled);
     updateStatusDot(enabled);
-    await setSiteSettings(origin, { enabled });
+    await updateAndSyncSettings({ enabled }, true);
     await sendToActiveTab({ type: "SET_ENABLED", origin, enabled });
     if (!enabled && activeTabId !== null) {
       await chrome.runtime.sendMessage({ type: "STOP_TAB_CAPTURE", tabId: activeTabId } satisfies ExtensionMessage);
@@ -663,50 +814,59 @@ async function init(): Promise<void> {
 
   els.limiterToggle.addEventListener("change", async () => {
     const limiterEnabled = els.limiterToggle.checked;
-    const updated = await setSiteSettings(origin, { limiterEnabled });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ limiterEnabled }, true);
   });
 
   els.noiseGateToggle.addEventListener("change", async () => {
     const enabled = els.noiseGateToggle.checked;
     els.noiseGateRow.hidden = !enabled;
     const threshold = Number(els.noiseGateThreshold.value);
-    const updated = await setSiteSettings(origin, { noiseGateEnabled: enabled, noiseGateThreshold: threshold });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ noiseGateEnabled: enabled, noiseGateThreshold: threshold }, true);
   });
 
   els.noiseGateThreshold.addEventListener("input", async () => {
     const threshold = Number(els.noiseGateThreshold.value);
-    const updated = await setSiteSettings(origin, { noiseGateThreshold: threshold });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ noiseGateThreshold: threshold });
   });
 
   els.monoToggle.addEventListener("change", async () => {
     const mono = els.monoToggle.checked;
-    const updated = await setSiteSettings(origin, { mono });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ mono }, true);
   });
 
   els.panSlider.addEventListener("input", async () => {
     const pan = Number(els.panSlider.value);
     updatePanReadout(pan);
-    const updated = await setSiteSettings(origin, { pan });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ pan });
   });
 
   els.normalizationToggle.addEventListener("change", async () => {
     const enabled = els.normalizationToggle.checked;
     els.normalizationRow.hidden = !enabled;
     const targetLufs = Number(els.targetLufs.value);
-    const updated = await setSiteSettings(origin, { normalizationEnabled: enabled, targetLufs });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ normalizationEnabled: enabled, targetLufs }, true);
   });
 
   els.targetLufs.addEventListener("input", async () => {
     const targetLufs = Number(els.targetLufs.value);
     els.targetLufsValue.textContent = String(targetLufs);
-    const updated = await setSiteSettings(origin, { targetLufs });
-    await syncSettings(updated);
+    await updateAndSyncSettings({ targetLufs });
+  });
+
+  els.spatialToggle.addEventListener("change", () => {
+    els.spatialRow.hidden = !els.spatialToggle.checked;
+    void applySpatialAudio();
+  });
+  els.spatialWidth.addEventListener("input", () => {
+    void applySpatialAudio();
+  });
+
+  els.bassSatToggle.addEventListener("change", () => {
+    els.bassSatRow.hidden = !els.bassSatToggle.checked;
+    void applyBassSaturator();
+  });
+  els.bassSatAmount.addEventListener("input", () => {
+    void applyBassSaturator();
   });
 
   els.multibandToggle.addEventListener("change", () => {
@@ -744,6 +904,10 @@ async function init(): Promise<void> {
     void applyNotchFilter(60);
   });
 
+  els.guideLink.addEventListener("click", () => {
+    void chrome.tabs.create({ url: chrome.runtime.getURL("guide/guide.html") });
+  });
+
   els.optionsLink.addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
   });
@@ -762,7 +926,7 @@ async function init(): Promise<void> {
 
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === "METER_UPDATE" && message.origin === origin) {
-      renderMeter(message.spectrum, message.clipping, message.lufs);
+      renderMeter(message.spectrum, message.clipping, message.lufs, message.rms);
     }
   });
 }

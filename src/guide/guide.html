@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title data-i18n="guidePageTitle">Sound Enhancer — Справочник пользователя</title>
+    <link rel="stylesheet" href="../fonts.css" />
+    <link rel="stylesheet" href="./guide.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="header__inner">
+        <div class="header__brand">
+          <img class="header__logo" src="../public/icons/icon48.png" alt="" />
+          <div>
+            <h1 class="header__title" data-i18n="guideHeading">Справочник по звуку</h1>
+            <p class="header__subtitle" data-i18n="guideSubtitle">Простое и понятное руководство: за что отвечает каждый переключатель и регулятор</p>
+          </div>
+        </div>
+        <div class="header__actions">
+          <button type="button" id="lang-toggle" class="btn btn--ghost" data-i18n-title="langToggleTitle" title="Сменить язык">
+            <span id="lang-flag">🇬🇧</span> <span id="lang-text">English</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="search-box">
+        <input type="search" id="guide-search" class="search-input" data-i18n-placeholder="guideSearchPlaceholder" placeholder="Поиск по функциям и терминам (например: бас, лимитер, lufs, 3D)..." />
+      </div>
+
+      <!-- Раздел 1: Базовое управление -->
+      <section class="section" data-section="basic">
+        <h2 class="section__title"><span class="section__icon">🎛️</span> <span data-i18n="guideSecBasic">Основные регуляторы</span></h2>
+        <div class="grid">
+          
+          <article class="card" data-keywords="boost gain volume звук громкость усиление">
+            <div class="card__header">
+              <span class="card__badge">0–500%</span>
+              <h3 class="card__title" data-i18n="guideItemGainTitle">Уровень усиления (Boost Level)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemGainDesc">
+              Увеличивает громкость звука на текущей вкладке до 5 раз (до 500% / +20 дБ). В отличие от стандартного регулятора видеоплеера, этот бустер использует логарифмическую кривую, благодаря чему звук нарастает плавно и без резких скачков.
+            </p>
+            <div class="card__tip">
+              <strong>💡 Совет:</strong> Для комфортного прослушивания рекомендуем диапазон 100–250%. Уровни выше 300% предназначены для очень тихих записей.
+            </div>
+          </article>
+
+          <article class="card" data-keywords="limiter distortion защита лимитер хрип треск">
+            <div class="card__header">
+              <span class="card__badge">Защита</span>
+              <h3 class="card__title" data-i18n="guideItemLimiterTitle">Лимитер (Защита от искажений)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemLimiterDesc">
+              Автоматически сглаживает звуковые пики, когда громкость превышает предел колонок или наушников. Он не даёт динамикам "хрипеть" и "захлёбываться" на максимальной громкости, сохраняя звук чистым.
+            </p>
+            <div class="card__tip">
+              <strong>💡 Совет:</strong> Рекомендуется всегда держать включённым, особенно при сильном увеличении громкости.
+            </div>
+          </article>
+
+          <article class="card" data-keywords="site audio toggle on off включение выключение">
+            <div class="card__header">
+              <span class="card__badge">Вкл / Выкл</span>
+              <h3 class="card__title" data-i18n="guideItemToggleTitle">Тумблер включения (Site Audio)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemToggleDesc">
+              Мгновенно включает или отключает всю звуковую обработку для конкретного сайта. При отключении звук сразу возвращается к оригинальному заводскому состоянию без задержек.
+            </p>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Раздел 2: Эквалайзер -->
+      <section class="section" data-section="equalizer">
+        <h2 class="section__title"><span class="section__icon">📊</span> <span data-i18n="guideSecEq">5-полосный Эквалайзер (АЧХ)</span></h2>
+        <p class="section__intro" data-i18n="guideSecEqIntro">
+          Эквалайзер позволяет тонко настроить частотный баланс звука: добавить сочности голосу, убрать гул или сделать музыку драйвовее.
+        </p>
+        <div class="grid grid--3">
+
+          <article class="card" data-keywords="sub-bass sub bass 60hz суббас сабвуфер вибрация">
+            <div class="card__header">
+              <span class="card__badge">~60 Гц</span>
+              <h3 class="card__title">Sub-Bass (Суб-бас)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemSubBassDesc">
+              Самый низкий, вибрирующий диапазон. Отвечает за глубокий гул в электронной музыке, взрывы и спецэффекты в блокбастерах.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="bass 250hz бас бочка гитара плотность">
+            <div class="card__header">
+              <span class="card__badge">~250 Гц</span>
+              <h3 class="card__title">Bass (Бас)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemBassDesc">
+              Тело баса. Ударная бочка, бас-гитара и теплота мужского голоса. Добавление делает звук массивным, а убавление — более лёгким и прозрачным.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="mid 1000hz 1khz средние голос вокал речь">
+            <div class="card__header">
+              <span class="card__badge">~1 000 Гц</span>
+              <h3 class="card__title">Mid (Средние частоты)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemMidDesc">
+              Основной диапазон человеческой речи, диалогов и большинства инструментов. Если подкаст или фильм звучит неразборчиво — прибавьте средние частоты.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="presence 4000hz 4khz разборчивость четкость звон">
+            <div class="card__header">
+              <span class="card__badge">~4 000 Гц</span>
+              <h3 class="card__title">Presence (Присутствие)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemPresenceDesc">
+              Отвечает за эффект близости и чёткость артикуляции. Подчёркивает согласные звуки в речи и атаку музыкальных инструментов.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="treble 12000hz 12khz высокие воздух тарелки">
+            <div class="card__header">
+              <span class="card__badge">~12 000 Гц</span>
+              <h3 class="card__title">Treble (Высокие частоты)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemTrebleDesc">
+              "Воздух" и хрустальная прозрачность. Отвечает за звон тарелок ударных, шелест и дыхание вокалиста. Приглушение убирает излишнюю резкость.
+            </p>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Раздел 3: Аудиоэффекты -->
+      <section class="section" data-section="effects">
+        <h2 class="section__title"><span class="section__icon">✨</span> <span data-i18n="guideSecEffects">Эффекты улучшения звучания</span></h2>
+        <div class="grid">
+
+          <article class="card" data-keywords="spatial 3d stereo объем расширение сцена кинотеатр">
+            <div class="card__header">
+              <span class="card__badge">3D Звук</span>
+              <h3 class="card__title" data-i18n="guideItemSpatialTitle">3D Spatial Audio (Объёмный звук)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemSpatialDesc">
+              Алгоритм расширения стереобазы (Mid/Side разделение). Разносит звук шире за пределы наушников, создавая ощущение нахождения в просторном кинозале или концертном зале.
+            </p>
+            <div class="card__tip">
+              <strong>💡 Для кого:</strong> Идеально подходит для просмотра фильмов, игр и живых музыкальных записей в наушниках.
+            </div>
+          </article>
+
+          <article class="card" data-keywords="bass saturator сатуратор гармоники ноутбук динамики">
+            <div class="card__header">
+              <span class="card__badge">Гармоники</span>
+              <h3 class="card__title" data-i18n="guideItemBassSatTitle">Сатуратор баса (Гармоники)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemBassSatDesc">
+              Психоакустический синтезатор обертонов (эффект "Missing Fundamental"). Небольшие динамики ноутбуков физически не могут воспроизвести бас ниже 80 Гц. Этот модуль генерирует слышимые гармоники, благодаря которым наш мозг отчётливо воспринимает глубокий бас даже из микро-динамиков.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="noise gate гейт шумоподавление шум шипение тишина">
+            <div class="card__header">
+              <span class="card__badge">Голос</span>
+              <h3 class="card__title" data-i18n="guideItemNoiseGateTitle">Шумоподавитель (Noise Gate)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemNoiseGateDesc">
+              Автоматически заглушает фоновый шум микрофона, шипение и гул кулеров, когда спикер делает паузу в разговоре. Звук пропускается только тогда, когда человек начинает говорить.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="normalization lufs громкость выравнивание кино стрим">
+            <div class="card__header">
+              <span class="card__badge">EBU R128</span>
+              <h3 class="card__title" data-i18n="guideItemNormTitle">Нормализация громкости (LUFS)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemNormDesc">
+              Автоматически выравнивает уровень громкости между разными видео и сайтами. Вам больше не придётся судорожно убавлять звук при начале громкой рекламы или прибавлять на тихих стримах.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="mono balance баланс наушник левый правый mono">
+            <div class="card__header">
+              <span class="card__badge">Баланс</span>
+              <h3 class="card__title" data-i18n="guideItemMonoPanTitle">Баланс (Pan) и Моно (Mono)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemMonoPanDesc">
+              Позволяет сместить центр звука левее или правее, если один из наушников звучит тише другого. Режим <strong>Моно</strong> сводит все каналы в один — незаменимо для видео со звуком только в одном ухе или при использовании одного наушника.
+            </p>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Раздел 4: Продвинутые инструменты -->
+      <section class="section" data-section="advanced">
+        <h2 class="section__title"><span class="section__icon">🔬</span> <span data-i18n="guideSecAdv">Продвинутая студийная обработка</span></h2>
+        <div class="grid">
+
+          <article class="card" data-keywords="multiband compressor компрессор сжатие динамика">
+            <div class="card__header">
+              <span class="card__badge">Студийный</span>
+              <h3 class="card__title" data-i18n="guideItemMultibandTitle">Многополосный компрессор (Multiband)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemMultibandDesc">
+              Делит аудиопоток на низкие, средние и высокие частоты и сжимает громкие звуки отдельно в каждой полосе. Делает общую звуковую картину плотной, сбалансированной и разборчивой без "проседания" всего микса.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="deesser деэссер сибилянты с ц щ свист">
+            <div class="card__header">
+              <span class="card__badge">Голос</span>
+              <h3 class="card__title" data-i18n="guideItemDeesserTitle">Де-эссер (De-Esser)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemDeesserDesc">
+              Специализированный фильтр, который смягчает резкие, бьющие по ушам свистящие звуки («с», «ц», «щ», «з»), часто возникающие из-за некачественных микрофонов на стримах и вебинарах.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="notch фильтр 50hz 60hz гул свист фон писк">
+            <div class="card__header">
+              <span class="card__badge">Фильтр-пробка</span>
+              <h3 class="card__title" data-i18n="guideItemNotchTitle">Notch-фильтр (Подавление гула и тона)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemNotchDesc">
+              Хирургически точно вырезает одну узкую частоту. Идеально для мгновенного удаления фонового гула электросети (50 Гц в Европе/РФ или 60 Гц в США) либо постоянного монотонного свиста.
+            </p>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Раздел 5: Удобные фичи -->
+      <section class="section" data-section="features">
+        <h2 class="section__title"><span class="section__icon">⚡</span> <span data-i18n="guideSecFeatures">Удобные функции и горячие клавиши</span></h2>
+        <div class="grid">
+
+          <article class="card" data-keywords="hotkeys shortcuts клавиши alt shift osd hud">
+            <div class="card__header">
+              <span class="card__badge">Быстрый доступ</span>
+              <h3 class="card__title" data-i18n="guideItemHotkeysTitle">Горячие клавиши и всплывающий OSD</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemHotkeysDesc">
+              Регулируйте звук прямо во время полноэкранного просмотра видео:
+            </p>
+            <ul class="card__list">
+              <li><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> — увеличить громкость на 25%</li>
+              <li><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd> — уменьшить громкость на 25%</li>
+            </ul>
+            <p class="card__desc" data-i18n="guideItemHotkeysOsd">
+              При нажатии прямо поверх видео всплывает стильный полупрозрачный индикатор с точным процентом громкости.
+            </p>
+          </article>
+
+          <article class="card" data-keywords="deep capture youtube захват вкладки tab capture">
+            <div class="card__header">
+              <span class="card__badge">Совместимость</span>
+              <h3 class="card__title" data-i18n="guideItemDeepCaptureTitle">Глубокий захват (Deep Tab Capture)</h3>
+            </div>
+            <p class="card__desc" data-i18n="guideItemDeepCaptureDesc">
+              Некоторые сайты (например, YouTube или сложные веб-плееры) перехватывают звуковые теги браузера в свои собственные аудио-движки. Расширение автоматически определяет такие сайты и переключается на прямой захват аудиопотока вкладки, чтобы регулировка звука работала везде без исключений.
+            </p>
+          </article>
+
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p data-i18n="guideFooter">Sound Enhancer — Создано для идеального звука в вашем браузере.</p>
+    </footer>
+
+    <script type="module" src="./guide.js"></script>
+  </body>
+</html>

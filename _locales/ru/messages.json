@@ -140,6 +140,18 @@
   "normalizationTarget": {
     "message": "Цель"
   },
+  "spatialAudioToggleLabel": {
+    "message": "3D Пространственный звук"
+  },
+  "spatialAudioWidth": {
+    "message": "Ширина стереобазы"
+  },
+  "bassSaturatorToggleLabel": {
+    "message": "Сатуратор баса (гармоники)"
+  },
+  "bassSaturatorAmount": {
+    "message": "Интенсивность"
+  },
   "multibandToggleLabel": {
     "message": "Многополосный компрессор"
   },
@@ -334,5 +346,41 @@
     "placeholders": {
       "value": { "content": "$1" }
     }
+  },
+  "guideLinkTitle": {
+    "message": "Справочник по функциям и звуку"
+  },
+  "guidePageTitle": {
+    "message": "Sound Enhancer — Справочник пользователя"
+  },
+  "guideHeading": {
+    "message": "Справочник по звуку"
+  },
+  "guideSubtitle": {
+    "message": "Простое и понятное руководство: за что отвечает каждый переключатель и регулятор"
+  },
+  "guideSearchPlaceholder": {
+    "message": "Поиск по функциям и терминам (например: бас, лимитер, lufs, 3D)..."
+  },
+  "guideSecBasic": {
+    "message": "Основные регуляторы"
+  },
+  "guideSecEq": {
+    "message": "5-полосный Эквалайзер (АЧХ)"
+  },
+  "guideSecEqIntro": {
+    "message": "Эквалайзер позволяет тонко настроить частотный баланс звука: добавить сочности голосу, убрать гул или сделать музыку драйвовее."
+  },
+  "guideSecEffects": {
+    "message": "Эффекты улучшения звучания"
+  },
+  "guideSecAdv": {
+    "message": "Продвинутая студийная обработка"
+  },
+  "guideSecFeatures": {
+    "message": "Удобные функции и горячие клавиши"
+  },
+  "guideFooter": {
+    "message": "Sound Enhancer — Создано для идеального звука в вашем браузере."
   }
 }

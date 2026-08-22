@@ -20,6 +20,8 @@ await copy("src/popup/popup.html", "popup/popup.html");
 await copy("src/popup/popup.css", "popup/popup.css");
 await copy("src/options/options.html", "options/options.html");
 await copy("src/options/options.css", "options/options.css");
+await copy("src/guide/guide.html", "guide/guide.html");
+await copy("src/guide/guide.css", "guide/guide.css");
 await copy("src/offscreen/offscreen.html", "offscreen/offscreen.html");
 await copy("src/worklet/noise-gate-processor.js", "worklet/noise-gate-processor.js");
 await copy("src/worklet/loudness-meter-processor.js", "worklet/loudness-meter-processor.js");
