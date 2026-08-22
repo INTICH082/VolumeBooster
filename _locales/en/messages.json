@@ -209,6 +209,9 @@
   "clipWarning": {
     "message": "⚠ Signal is clipping — enable the limiter or lower the boost"
   },
+  "gainWarning": {
+    "message": "⚠ Loud — this level can damage your hearing or speakers"
+  },
   "optionsLink": {
     "message": "Settings & sites"
   },
@@ -253,6 +256,9 @@
   },
   "resetAllBtnTitle": {
     "message": "Reset all settings (every site)"
+  },
+  "langToggleTitle": {
+    "message": "Switch language"
   },
   "optionsResetAllConfirm": {
     "message": "Reset boost settings for all sites? This cannot be undone."

@@ -1,24 +1,42 @@
-import { getAllSiteSettings, getSiteSettings, removeSiteSettings, setSiteSettings } from "../lib/storage";
-import { AUDIO_PRESETS, SPECTRUM_BAND_COUNT, gainToDb, originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
+import { getAllSiteSettings, getGlobalSettings, getSiteSettings, removeSiteSettings, setGlobalSettings, setSiteSettings } from "../lib/storage";
+import {
+  AUDIO_PRESETS,
+  GAIN_WARNING_PERCENT,
+  SPECTRUM_BAND_COUNT,
+  gainToDb,
+  gainToSlider,
+  originFromUrl,
+  sliderToGain,
+  type ExtensionMessage,
+  type SiteSettings,
+} from "../lib/types";
 import { logDiagnostic, describeError } from "../lib/diagnostics";
+import { getMessage, resolveEffectiveLocale, setLanguageOverride, type SupportedLocale } from "../lib/i18n";
 
 const METER_BAR_COUNT = SPECTRUM_BAND_COUNT;
 
 function applyI18n(): void {
-  document.documentElement.lang = chrome.i18n.getUILanguage().split("-")[0] ?? "en";
-
   document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
-    if (key) el.textContent = chrome.i18n.getMessage(key);
+    if (key) el.textContent = getMessage(key);
   });
   document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((el) => {
     const key = el.dataset.i18nTitle;
-    if (key) el.title = chrome.i18n.getMessage(key);
+    if (key) el.title = getMessage(key);
   });
   document.querySelectorAll<HTMLElement>("[data-i18n-aria-label]").forEach((el) => {
     const key = el.dataset.i18nAriaLabel;
-    if (key) el.setAttribute("aria-label", chrome.i18n.getMessage(key));
+    if (key) el.setAttribute("aria-label", getMessage(key));
   });
+}
+
+function refreshPresetLabels(): void {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>(".preset")) {
+    const preset = AUDIO_PRESETS.find((p) => p.id === btn.dataset.preset);
+    if (!preset) continue;
+    btn.title = getMessage(preset.descriptionKey);
+    btn.textContent = getMessage(preset.labelKey);
+  }
 }
 
 function buildPresetButtons(): HTMLButtonElement[] {
@@ -29,8 +47,8 @@ function buildPresetButtons(): HTMLButtonElement[] {
     btn.type = "button";
     btn.className = "preset";
     btn.dataset.preset = preset.id;
-    btn.title = chrome.i18n.getMessage(preset.descriptionKey);
-    btn.textContent = chrome.i18n.getMessage(preset.labelKey);
+    btn.title = getMessage(preset.descriptionKey);
+    btn.textContent = getMessage(preset.labelKey);
     container.appendChild(btn);
     return btn;
   });
@@ -38,9 +56,12 @@ function buildPresetButtons(): HTMLButtonElement[] {
 
 applyI18n();
 
+
 const els = {
   enabledToggle: document.getElementById("enabled-toggle") as HTMLInputElement,
   statusDot: document.getElementById("status-dot") as HTMLElement,
+  langToggle: document.getElementById("lang-toggle") as HTMLButtonElement,
+  langToggleFlag: document.getElementById("lang-toggle-flag") as HTMLElement,
   eqDetails: document.getElementById("eq-details") as HTMLDetailsElement,
   effectsDetails: document.getElementById("effects-details") as HTMLDetailsElement,
   limiterToggle: document.getElementById("limiter-toggle") as HTMLInputElement,
@@ -63,6 +84,7 @@ const els = {
   gainSlider: document.getElementById("gain-slider") as HTMLInputElement,
   gainPercent: document.getElementById("gain-percent") as HTMLElement,
   gainDb: document.getElementById("gain-db") as HTMLElement,
+  gainWarning: document.getElementById("gain-warning") as HTMLElement,
   eqBass: document.getElementById("eq-bass") as HTMLInputElement,
   eqMid: document.getElementById("eq-mid") as HTMLInputElement,
   eqTreble: document.getElementById("eq-treble") as HTMLInputElement,
@@ -111,6 +133,34 @@ const els = {
 let activeTabId: number | null = null;
 let origin = "";
 let clipStreak = 0;
+let currentLanguage: SupportedLocale = resolveEffectiveLocale("auto");
+
+function updateLangToggleIcon(lang: SupportedLocale): void {
+  // Shows the flag of the language a click will switch TO (not the current one) — a common,
+  // intuitive convention for a two-way language toggle.
+  els.langToggleFlag.textContent = lang === "ru" ? "🇬🇧" : "🇷🇺";
+}
+
+async function initLanguage(): Promise<void> {
+  const global = await getGlobalSettings();
+  currentLanguage = resolveEffectiveLocale(global.language);
+  if (global.language !== "auto") {
+    await setLanguageOverride(global.language);
+    applyI18n();
+    refreshPresetLabels();
+  }
+  updateLangToggleIcon(currentLanguage);
+}
+
+async function toggleLanguage(): Promise<void> {
+  const next: SupportedLocale = currentLanguage === "ru" ? "en" : "ru";
+  currentLanguage = next;
+  await setGlobalSettings({ language: next });
+  await setLanguageOverride(next);
+  applyI18n();
+  refreshPresetLabels();
+  updateLangToggleIcon(next);
+}
 
 function buildMeterBars(): void {
   els.meterBars.innerHTML = "";
@@ -144,7 +194,7 @@ function renderMeter(spectrum: number[], clipping: boolean, lufs: number | null)
   els.clipWarning.hidden = clipStreak < 3;
 
   if (lufs !== null && els.normalizationToggle.checked) {
-    els.lufsReadout.textContent = chrome.i18n.getMessage("lufsReadout", [lufs.toFixed(1)]);
+    els.lufsReadout.textContent = getMessage("lufsReadout", [lufs.toFixed(1)]);
     els.lufsReadout.hidden = false;
   } else {
     els.lufsReadout.hidden = true;
@@ -152,10 +202,13 @@ function renderMeter(spectrum: number[], clipping: boolean, lufs: number | null)
 }
 
 function updateGainReadout(gain: number): void {
-  els.gainSlider.value = String(gain);
-  els.gainPercent.textContent = `${Math.round(gain * 100)}%`;
+  const sliderValue = gainToSlider(gain);
+  els.gainSlider.value = String(sliderValue);
+  const displayPercent = Math.round(sliderValue * 100);
+  els.gainPercent.textContent = `${displayPercent}%`;
   const db = gainToDb(gain);
   els.gainDb.textContent = Number.isFinite(db) ? `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB` : "-∞ dB";
+  els.gainWarning.hidden = displayPercent <= GAIN_WARNING_PERCENT;
 }
 
 const EQ_BAND_KEYS = ["subBass", "bass", "mid", "presence", "treble"] as const;
@@ -275,7 +328,8 @@ async function sendToActiveTab(message: ExtensionMessage): Promise<void> {
   } catch {}
 }
 
-async function applyGain(gain: number): Promise<void> {
+async function applyGain(sliderValue: number): Promise<void> {
+  const gain = sliderToGain(sliderValue);
   updateGainReadout(gain);
   const updated = await setSiteSettings(origin, { gain });
   updateActivePresetHighlight(updated);
@@ -428,7 +482,7 @@ async function refreshCaptureActiveLabel(): Promise<void> {
       tabId: activeTabId,
     } satisfies ExtensionMessage)) as ExtensionMessage | undefined;
     if (result?.type === "CAPTURE_ACTIVE_RESPONSE") {
-      els.forceCaptureBtnLabel.textContent = chrome.i18n.getMessage(
+      els.forceCaptureBtnLabel.textContent = getMessage(
         result.active ? "forceCaptureBtnActive" : "forceCaptureBtnIdle",
       );
       els.forceCaptureBtn.disabled = result.active;
@@ -440,7 +494,7 @@ async function refreshCaptureActiveLabel(): Promise<void> {
 async function resetAllSettings(): Promise<void> {
   if (activeTabId === null) return;
 
-  const confirmed = window.confirm(chrome.i18n.getMessage("optionsResetAllConfirm"));
+  const confirmed = window.confirm(getMessage("optionsResetAllConfirm"));
   if (!confirmed) return;
 
   els.resetAllBtn.disabled = true;
@@ -469,8 +523,11 @@ async function resetAllSettings(): Promise<void> {
     updateStatusDot(settings.enabled);
     els.eqDetails.open = false;
     els.effectsDetails.open = false;
+    els.advancedDetails.open = false;
 
+    await sendToActiveTab({ type: "SET_ENABLED", origin, enabled: settings.enabled });
     await syncSettings(settings);
+    await checkDeepCaptureStatus();
   } finally {
     els.resetAllBtn.disabled = false;
   }
@@ -504,7 +561,7 @@ async function requestDeepCapture(): Promise<void> {
     }
   } catch (err) {
     const message = describeError(err);
-    els.captureError.textContent = chrome.i18n.getMessage("captureErrorPrefix", [message]);
+    els.captureError.textContent = getMessage("captureErrorPrefix", [message]);
     els.captureError.hidden = false;
   }
 
@@ -512,11 +569,12 @@ async function requestDeepCapture(): Promise<void> {
 }
 
 async function init(): Promise<void> {
+  await initLanguage();
   buildMeterBars();
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url) {
-    els.originLabel.textContent = chrome.i18n.getMessage("noActiveTab");
+    els.originLabel.textContent = getMessage("noActiveTab");
     disableControls();
     return;
   }
@@ -525,7 +583,7 @@ async function init(): Promise<void> {
   origin = originFromUrl(tab.url);
 
   if (!/^https?:/.test(tab.url)) {
-    els.originLabel.textContent = chrome.i18n.getMessage("unavailableOnPage");
+    els.originLabel.textContent = getMessage("unavailableOnPage");
     disableControls();
     return;
   }
@@ -692,6 +750,10 @@ async function init(): Promise<void> {
 
   els.resetAllBtn.addEventListener("click", () => {
     void resetAllSettings();
+  });
+
+  els.langToggle.addEventListener("click", () => {
+    void toggleLanguage();
   });
 
   els.forceCaptureBtn.addEventListener("click", () => {

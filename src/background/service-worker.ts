@@ -1,4 +1,4 @@
-import { originFromUrl, type ExtensionMessage, type SiteSettings } from "../lib/types";
+import { MAX_DISPLAY_PERCENT, gainToSlider, originFromUrl, sliderToGain, type ExtensionMessage, type SiteSettings } from "../lib/types";
 import { getGlobalSettings, getSiteSettings } from "../lib/storage";
 import { logDiagnostic, describeError } from "../lib/diagnostics";
 
@@ -152,7 +152,7 @@ async function updateBadge(tabId: number, gain: number, enabled: boolean): Promi
     await chrome.action.setBadgeText({ tabId, text: "" });
     return;
   }
-  const percent = Math.round(gain * 100);
+  const percent = Math.round(gainToSlider(gain) * 100);
   await chrome.action.setBadgeText({ tabId, text: `${percent}` });
   await chrome.action.setBadgeBackgroundColor({ tabId, color: "#C97A3D" });
 }
@@ -221,9 +221,14 @@ chrome.commands.onCommand.addListener(async (command) => {
   const origin = originFromUrl(tab.url);
   const settings = await getSiteSettings(origin);
 
-  let nextGain = settings.gain;
-  if (command === "increase-gain") nextGain = Math.min(5, settings.gain + 0.25);
-  if (command === "decrease-gain") nextGain = Math.max(0, settings.gain - 0.25);
+  // Steps happen in slider/percent space (25% per press) so the keyboard shortcuts feel
+  // consistent with dragging the popup's boost slider, then get converted through the same
+  // curve the slider uses so a given step always means the same perceptual jump in loudness.
+  const currentSlider = gainToSlider(settings.gain);
+  let nextSlider = currentSlider;
+  if (command === "increase-gain") nextSlider = Math.min(MAX_DISPLAY_PERCENT / 100, currentSlider + 0.25);
+  if (command === "decrease-gain") nextSlider = Math.max(0, currentSlider - 0.25);
+  const nextGain = sliderToGain(nextSlider);
 
   await applySettingsToTab(tab.id, origin, { ...settings, gain: nextGain });
   await maybeRecoverDeepCapture(tab.id, origin);
@@ -281,6 +286,10 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
       }
       case "APPLY_SETTINGS_TO_TAB": {
         await applySettingsToTab(message.tabId, message.origin, message.settings);
+        // If this tab relies on tab-capture (VK/Spotify/Yandex Music-style DRM/CORS-blocked
+        // sites) and the offscreen document was evicted by Chrome in the meantime, re-create
+        // it now so metering/processing don't silently go dead after a settings change.
+        await maybeRecoverDeepCapture(message.tabId, message.origin);
         break;
       }
       case "GET_TAB_ORIGIN": {

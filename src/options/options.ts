@@ -4,14 +4,14 @@ import {
   removeSiteSettings,
   setGlobalSettings,
 } from "../lib/storage";
-import { gainToDb, type SiteSettings } from "../lib/types";
+import { gainToDb, gainToSlider, sliderToGain, type SiteSettings } from "../lib/types";
 import { clearDiagnostics, formatDiagnosticsAsText, getDiagnostics, type DiagnosticEntry } from "../lib/diagnostics";
+import { getMessage, setLanguageOverride } from "../lib/i18n";
 
 function applyI18n(): void {
-  document.documentElement.lang = chrome.i18n.getUILanguage().split("-")[0] ?? "en";
   document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
-    if (key) el.textContent = chrome.i18n.getMessage(key);
+    if (key) el.textContent = getMessage(key);
   });
 }
 
@@ -47,7 +47,7 @@ const els = {
 let saveIndicatorTimeout: number | undefined;
 
 function flashSaved(): void {
-  els.saveIndicator.textContent = chrome.i18n.getMessage("optionsSaved");
+  els.saveIndicator.textContent = getMessage("optionsSaved");
   els.saveIndicator.classList.add("is-visible");
   window.clearTimeout(saveIndicatorTimeout);
   saveIndicatorTimeout = window.setTimeout(() => {
@@ -62,15 +62,15 @@ function describeEffects(settings: SiteSettings): string {
     const fmt = (v: number) => `${v >= 0 ? "+" : ""}${v}`;
     parts.push(`EQ ${fmt(eq.subBass)}/${fmt(eq.bass)}/${fmt(eq.mid)}/${fmt(eq.presence)}/${fmt(eq.treble)}`);
   }
-  if (settings.noiseGateEnabled) parts.push(chrome.i18n.getMessage("effectNoiseGate"));
-  if (settings.mono) parts.push(chrome.i18n.getMessage("effectMono"));
-  if (!settings.limiterEnabled) parts.push(chrome.i18n.getMessage("effectLimiterOff"));
-  if (settings.multibandCompressor.enabled) parts.push(chrome.i18n.getMessage("effectMultiband"));
-  if (settings.deEsser.enabled) parts.push(chrome.i18n.getMessage("effectDeEsser"));
+  if (settings.noiseGateEnabled) parts.push(getMessage("effectNoiseGate"));
+  if (settings.mono) parts.push(getMessage("effectMono"));
+  if (!settings.limiterEnabled) parts.push(getMessage("effectLimiterOff"));
+  if (settings.multibandCompressor.enabled) parts.push(getMessage("effectMultiband"));
+  if (settings.deEsser.enabled) parts.push(getMessage("effectDeEsser"));
   if (settings.notchFilter.enabled) {
-    parts.push(chrome.i18n.getMessage("effectNotch", [String(settings.notchFilter.frequency)]));
+    parts.push(getMessage("effectNotch", [String(settings.notchFilter.frequency)]));
   }
-  return parts.length > 0 ? parts.join(", ") : chrome.i18n.getMessage("effectNone");
+  return parts.length > 0 ? parts.join(", ") : getMessage("effectNone");
 }
 
 async function renderSitesTable(): Promise<void> {
@@ -104,19 +104,20 @@ async function renderSitesTable(): Promise<void> {
 
     const gainCell = document.createElement("td");
     const db = gainToDb(settings.gain);
-    gainCell.textContent = `${Math.round(settings.gain * 100)}% (${Number.isFinite(db) ? db.toFixed(1) : "-∞"} dB)`;
+    const displayPercent = Math.round(gainToSlider(settings.gain) * 100);
+    gainCell.textContent = `${displayPercent}% (${Number.isFinite(db) ? db.toFixed(1) : "-∞"} dB)`;
 
     const effectsCell = document.createElement("td");
     effectsCell.textContent = describeEffects(settings);
 
     const enabledCell = document.createElement("td");
-    enabledCell.textContent = chrome.i18n.getMessage(settings.enabled ? "yes" : "no");
+    enabledCell.textContent = getMessage(settings.enabled ? "yes" : "no");
 
     const actionCell = document.createElement("td");
     const removeBtn = document.createElement("button");
     removeBtn.className = "remove-btn";
     removeBtn.type = "button";
-    removeBtn.textContent = chrome.i18n.getMessage("optionsResetBtn");
+    removeBtn.textContent = getMessage("optionsResetBtn");
     removeBtn.addEventListener("click", async () => {
       await removeSiteSettings(origin);
       await renderSitesTable();
@@ -184,9 +185,9 @@ function setupDiagnosticsPanel(): void {
     const text = formatDiagnosticsAsText(entries);
     try {
       await navigator.clipboard.writeText(text || "(empty)");
-      els.copyDiagnosticsBtn.textContent = chrome.i18n.getMessage("diagnosticsCopied");
+      els.copyDiagnosticsBtn.textContent = getMessage("diagnosticsCopied");
       window.setTimeout(() => {
-        els.copyDiagnosticsBtn.textContent = chrome.i18n.getMessage("diagnosticsCopy");
+        els.copyDiagnosticsBtn.textContent = getMessage("diagnosticsCopy");
       }, 1200);
     } catch {}
   });
@@ -203,13 +204,16 @@ function setupDiagnosticsPanel(): void {
 }
 
 function formatDb(value: number): string {
-  return chrome.i18n.getMessage("dbSuffix", [`${value > 0 ? "+" : ""}${value}`]);
+  return getMessage("dbSuffix", [`${value > 0 ? "+" : ""}${value}`]);
 }
 
 async function init(): Promise<void> {
   const global = await getGlobalSettings();
-  els.defaultGain.value = String(global.defaultGain);
-  els.defaultGainValue.textContent = `${Math.round(global.defaultGain * 100)}%`;
+  await setLanguageOverride(global.language);
+  applyI18n();
+
+  els.defaultGain.value = String(gainToSlider(global.defaultGain));
+  els.defaultGainValue.textContent = `${Math.round(gainToSlider(global.defaultGain) * 100)}%`;
   els.defaultLimiter.checked = global.defaultLimiterEnabled;
   els.tabCaptureFallback.checked = global.useTabCaptureFallback;
   els.defaultBass.value = String(global.defaultEq.bass);
@@ -223,12 +227,12 @@ async function init(): Promise<void> {
   els.defaultTargetLufsValue.textContent = `${global.defaultTargetLufs} LUFS`;
 
   els.defaultGain.addEventListener("input", () => {
-    const value = Number(els.defaultGain.value);
-    els.defaultGainValue.textContent = `${Math.round(value * 100)}%`;
+    const sliderValue = Number(els.defaultGain.value);
+    els.defaultGainValue.textContent = `${Math.round(sliderValue * 100)}%`;
   });
 
   els.defaultGain.addEventListener("change", async () => {
-    await setGlobalSettings({ defaultGain: Number(els.defaultGain.value) });
+    await setGlobalSettings({ defaultGain: sliderToGain(Number(els.defaultGain.value)) });
     flashSaved();
   });
 
@@ -276,7 +280,7 @@ async function init(): Promise<void> {
   });
 
   els.resetAllBtn.addEventListener("click", async () => {
-    const confirmed = window.confirm(chrome.i18n.getMessage("optionsResetAllConfirm"));
+    const confirmed = window.confirm(getMessage("optionsResetAllConfirm"));
     if (!confirmed) return;
     const all = await getAllSiteSettings();
     await Promise.all(Object.keys(all).map((origin) => removeSiteSettings(origin)));
@@ -293,7 +297,7 @@ async function init(): Promise<void> {
 
 async function checkIncognitoStatus(): Promise<void> {
   chrome.extension.isAllowedIncognitoAccess((allowed) => {
-    els.incognitoStatus.textContent = chrome.i18n.getMessage(
+    els.incognitoStatus.textContent = getMessage(
       allowed ? "incognitoEnabled" : "incognitoDisabled",
     );
   });

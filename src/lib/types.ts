@@ -58,6 +58,9 @@ export interface GlobalSettings {
   defaultEq: EqSettings;
   defaultNormalizationEnabled: boolean;
   defaultTargetLufs: number;
+  /** "auto" follows the browser's own UI language; "en"/"ru" force that language regardless
+   * of the browser's locale (see lib/i18n.ts for how this is applied). */
+  language: "auto" | "en" | "ru";
 }
 
 export const DEFAULT_EQ: EqSettings = { subBass: 0, bass: 0, mid: 0, presence: 0, treble: 0 };
@@ -87,6 +90,7 @@ export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
   defaultEq: DEFAULT_EQ,
   defaultNormalizationEnabled: false,
   defaultTargetLufs: -16,
+  language: "auto",
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -109,10 +113,20 @@ export const MIN_TARGET_LUFS = -24;
 export const MAX_TARGET_LUFS = -6;
 
 export const MIN_GAIN = 0;
-export const MAX_GAIN = 5;
+/** Real max linear gain multiplier applied to the Web Audio GainNode. 10x amplitude = +20 dB
+ * (20 * log10(10) = 20), which is what "500% boost" is meant to feel like — see
+ * sliderToGain()/gainToSlider() below for how the 0–500% slider maps onto this range. */
+export const MAX_GAIN = 10;
 export const GAIN_STEP = 0.05;
 export const MIN_EQ_DB = -15;
 export const MAX_EQ_DB = 15;
+
+/** The gain slider's own displayed range is 0–500%, exactly as before — only the curve
+ * mapping that percentage to an actual multiplier changed (see sliderToGain()). */
+export const MAX_DISPLAY_PERCENT = 500;
+/** Above this displayed percentage we warn that the boost is loud enough to risk hearing
+ * damage / speaker distortion — a setting-based advisory, independent of live clipping. */
+export const GAIN_WARNING_PERCENT = 300;
 
 export const MIN_MB_AMOUNT = 0;
 export const MAX_MB_AMOUNT = 100;
@@ -224,4 +238,25 @@ export function originFromUrl(url: string): string {
 export function gainToDb(gain: number): number {
   if (gain <= 0) return -Infinity;
   return 20 * Math.log10(gain);
+}
+
+/** The exponent that shapes the gain slider's response curve. Chosen so that the slider's
+ * 0..(MAX_DISPLAY_PERCENT/100) range maps exactly onto 0..MAX_GAIN, i.e. the 500% mark lands
+ * exactly on MAX_GAIN (10x / +20 dB) while 100% still lands exactly on unity (1x / 0 dB). */
+const GAIN_CURVE_EXPONENT = Math.log(MAX_GAIN) / Math.log(MAX_DISPLAY_PERCENT / 100);
+
+/** Converts a gain-slider position (0..5, i.e. "0%..500%") into the actual linear amplitude
+ * multiplier that gets applied to the Web Audio GainNode. A plain linear mapping would only
+ * reach +14 dB at the slider's max — this curve reshapes it so 500% reaches +20 dB, matching
+ * how loud a "5x boost" is expected to feel, while keeping 100% at exactly unity gain. */
+export function sliderToGain(sliderValue: number): number {
+  if (sliderValue <= 0) return 0;
+  return Math.pow(sliderValue, GAIN_CURVE_EXPONENT);
+}
+
+/** Inverse of sliderToGain() — recovers the slider's on-screen position (0..5) from a stored
+ * linear gain value, e.g. when restoring a saved setting. */
+export function gainToSlider(gain: number): number {
+  if (gain <= 0) return 0;
+  return Math.pow(gain, 1 / GAIN_CURVE_EXPONENT);
 }

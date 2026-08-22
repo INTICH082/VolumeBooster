@@ -637,7 +637,11 @@ export class AudioBooster {
   }
 
   attach(el: HTMLMediaElement): boolean {
-    if (this.attached.has(el)) return false;
+    // Already attached and part of the working graph — report success (not a failure) so
+    // callers like attachAll() don't miscount a harmless no-op re-attach (e.g. after a
+    // disable/re-enable cycle) as a genuine Web Audio failure and spuriously fall back to
+    // tab capture.
+    if (this.attached.has(el)) return true;
     try {
       const source = this.ctx.createMediaElementSource(el);
       source.connect(this.inputAnalyser);
