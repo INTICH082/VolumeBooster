@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "Sound Enhancer — Boost, EQ & Noise Gate"
+    "message": "Sound Enhancer"
   },
   "extDescription": {
-    "message": "Boost tab volume beyond 100% with a 3-band EQ, noise gate, mono mode and sound presets. Safe limiter, per-site memory."
+    "message": "Boost tab volume up to 500% with a 5-band EQ, 3D spatial audio, bass saturator, noise gate, and safe peak limiter."
   },
   "extShortTitle": {
     "message": "Sound Enhancer"

@@ -33,14 +33,14 @@ function buildSoftClipCurve(threshold = 0.8): Float32Array<ArrayBuffer> {
 }
 
 function buildBassHarmonicsCurve(): Float32Array<ArrayBuffer> {
-  const sampleCount = 2048;
+  const sampleCount = 4096;
   const curve = new Float32Array(new ArrayBuffer(sampleCount * Float32Array.BYTES_PER_ELEMENT));
   for (let i = 0; i < sampleCount; i++) {
-    const x = (i * 2) / sampleCount - 1;
-    // Harmonic distortion curve: generates rich even & odd harmonics (2nd and 3rd order)
-    const sinPart = Math.sin(x * Math.PI * 0.5);
-    const evenPart = x > 0 ? x * x * 0.25 : -x * x * 0.1;
-    const shaped = sinPart * 0.75 + evenPart;
+    const x = (i * 2) / (sampleCount - 1) - 1;
+    // Asymmetric non-linear harmonic saturation (2nd and 3rd harmonics)
+    const tanhPart = Math.tanh(2.0 * x);
+    const secondHarmonic = 0.35 * Math.sin(Math.PI * x);
+    const shaped = tanhPart * 0.7 + secondHarmonic;
     curve[i] = Math.max(-1, Math.min(1, shaped));
   }
   return curve;
@@ -96,6 +96,7 @@ export class AudioBooster {
   // Psychoacoustic Bass Saturator — extracts sub-bass, synthesizes audible harmonic overtones
   // (2nd/3rd harmonics) via non-linear saturation, and mixes back in for small speakers.
   private readonly bassSatInput: GainNode;
+  private readonly bassSatPreGain: GainNode;
   private readonly bassSatOutput: GainNode;
   private readonly bassSatLp: BiquadFilterNode;
   private readonly bassSatHp: BiquadFilterNode;
@@ -343,39 +344,43 @@ export class AudioBooster {
     this.bassSatOutput = this.ctx.createGain();
     this.bassSatOutput.gain.value = 1;
 
+    this.bassSatPreGain = this.ctx.createGain();
+    this.bassSatPreGain.gain.value = 2.5;
+
     this.bassSatLp = this.ctx.createBiquadFilter();
     this.bassSatLp.type = "lowpass";
-    this.bassSatLp.frequency.value = 140;
+    this.bassSatLp.frequency.value = 180;
     this.bassSatLp.Q.value = 1.0;
 
     this.bassSatHp = this.ctx.createBiquadFilter();
     this.bassSatHp.type = "highpass";
-    this.bassSatHp.frequency.value = 40;
+    this.bassSatHp.frequency.value = 35;
     this.bassSatHp.Q.value = 0.7;
 
     this.bassSatShaper = this.ctx.createWaveShaper();
     this.bassSatShaper.curve = buildBassHarmonicsCurve();
-    this.bassSatShaper.oversample = "2x";
+    this.bassSatShaper.oversample = "4x";
 
     this.bassSatPostHp = this.ctx.createBiquadFilter();
     this.bassSatPostHp.type = "highpass";
-    this.bassSatPostHp.frequency.value = 80;
+    this.bassSatPostHp.frequency.value = 70;
     this.bassSatPostHp.Q.value = 0.7;
 
     this.bassSatPostLp = this.ctx.createBiquadFilter();
     this.bassSatPostLp.type = "lowpass";
-    this.bassSatPostLp.frequency.value = 350;
+    this.bassSatPostLp.frequency.value = 450;
     this.bassSatPostLp.Q.value = 1.0;
 
     this.bassSatGain = this.ctx.createGain();
     const initialBassAmount = initialBassSat?.amount ?? 40;
-    this.bassSatGain.gain.value = (initialBassAmount / 100) * 0.75;
+    this.bassSatGain.gain.value = (initialBassAmount / 100) * 1.5;
     this.bassSaturatorEnabled = initialBassSat?.enabled ?? false;
 
     this.bassSatInput.connect(this.bassSatOutput); // dry path
-    this.bassSatInput.connect(this.bassSatLp);
-    this.bassSatLp.connect(this.bassSatHp);
-    this.bassSatHp.connect(this.bassSatShaper);
+    this.bassSatInput.connect(this.bassSatPreGain);
+    this.bassSatPreGain.connect(this.bassSatHp);
+    this.bassSatHp.connect(this.bassSatLp);
+    this.bassSatLp.connect(this.bassSatShaper);
     this.bassSatShaper.connect(this.bassSatPostHp);
     this.bassSatPostHp.connect(this.bassSatPostLp);
     this.bassSatPostLp.connect(this.bassSatGain);
@@ -402,7 +407,7 @@ export class AudioBooster {
 
     this.sideWidthGain = this.ctx.createGain();
     const initialWidth = initialSpatial?.width ?? 50;
-    this.sideWidthGain.gain.value = 1.0 + (initialWidth / 100) * 1.4;
+    this.sideWidthGain.gain.value = 1.0 + (initialWidth / 100) * 1.8;
     this.spatialAudioEnabled = initialSpatial?.enabled ?? false;
 
     this.sideOutInvertR = this.ctx.createGain();
@@ -414,16 +419,16 @@ export class AudioBooster {
 
     this.spatialSplitter.connect(this.sideSumGainL, 0);
     this.spatialSplitter.connect(this.sideInvertGainR, 1);
-    this.sideInvertGainR.connect(this.sideSumGainL);
 
     this.sideSumGainL.connect(this.sideWidthGain);
+    this.sideInvertGainR.connect(this.sideWidthGain);
 
-    // Left Out: Mid + Side
+    // Left Out: Mid + Side * Width
     this.midSumGainL.connect(this.spatialMerger, 0, 0);
     this.midSumGainR.connect(this.spatialMerger, 0, 0);
     this.sideWidthGain.connect(this.spatialMerger, 0, 0);
 
-    // Right Out: Mid - Side
+    // Right Out: Mid - Side * Width
     this.midSumGainL.connect(this.spatialMerger, 0, 1);
     this.midSumGainR.connect(this.spatialMerger, 0, 1);
     this.sideWidthGain.connect(this.sideOutInvertR);
@@ -498,11 +503,9 @@ export class AudioBooster {
   private rewireChain(): void {
     this.eqTreble.disconnect();
     this.notchFilter.disconnect();
-    this.bassSatInput.disconnect();
     this.bassSatOutput.disconnect();
     this.deEsserOutput.disconnect();
     this.mbOutput.disconnect();
-    this.spatialInput.disconnect();
     this.spatialOutput.disconnect();
     this.panner.disconnect();
     this.normalizerGain.disconnect();
@@ -669,7 +672,7 @@ export class AudioBooster {
 
   setSpatialAudio(settings: SpatialAudioSettings): void {
     const t = this.ctx.currentTime;
-    const multiplier = 1.0 + (Math.max(0, Math.min(100, settings.width)) / 100) * 1.4;
+    const multiplier = 1.0 + (Math.max(0, Math.min(100, settings.width)) / 100) * 1.8;
     this.sideWidthGain.gain.setTargetAtTime(multiplier, t, 0.03);
 
     if (this.spatialAudioEnabled === settings.enabled) return;
@@ -679,7 +682,7 @@ export class AudioBooster {
 
   setBassSaturator(settings: BassSaturatorSettings): void {
     const t = this.ctx.currentTime;
-    const mixGain = (Math.max(0, Math.min(100, settings.amount)) / 100) * 0.75;
+    const mixGain = (Math.max(0, Math.min(100, settings.amount)) / 100) * 1.5;
     this.bassSatGain.gain.setTargetAtTime(mixGain, t, 0.03);
 
     if (this.bassSaturatorEnabled === settings.enabled) return;
