@@ -6,9 +6,16 @@ const OFFSCREEN_PATH = "offscreen/offscreen.html";
 const CAPTURES_KEY = "activeCaptures";
 let offscreenReady: Promise<void> | null = null;
 
+const hasTabCaptureSupport = typeof chrome.tabCapture?.getMediaStreamId === "function";
+const hasOffscreenSupport =
+  typeof chrome.offscreen?.createDocument === "function" &&
+  typeof chrome.runtime?.getContexts === "function";
+const hasDeepCaptureSupport = hasTabCaptureSupport && hasOffscreenSupport;
+
 const captureInFlight = new Set<number>();
 
 async function getActiveCaptures(): Promise<Record<number, string>> {
+  if (!chrome.storage.session) return {};
   const result = await chrome.storage.session.get(CAPTURES_KEY);
   return (result[CAPTURES_KEY] as Record<number, string> | undefined) ?? {};
 }
@@ -19,12 +26,14 @@ async function isCaptureActive(tabId: number): Promise<boolean> {
 }
 
 async function markCaptureActive(tabId: number, origin: string): Promise<void> {
+  if (!chrome.storage.session) return;
   const captures = await getActiveCaptures();
   captures[tabId] = origin;
   await chrome.storage.session.set({ [CAPTURES_KEY]: captures });
 }
 
 async function markCaptureInactive(tabId: number): Promise<void> {
+  if (!chrome.storage.session) return;
   const captures = await getActiveCaptures();
   if (!(tabId in captures)) return;
   delete captures[tabId];
@@ -32,6 +41,9 @@ async function markCaptureInactive(tabId: number): Promise<void> {
 }
 
 async function startCaptureWithStreamId(tabId: number, origin: string, streamId: string): Promise<void> {
+  if (!hasDeepCaptureSupport) {
+    throw new Error("Deep tab capture is not supported in this browser");
+  }
   const siteSettings = await getSiteSettings(origin);
   await ensureOffscreenDocument();
 
@@ -89,6 +101,7 @@ async function startCaptureWithStreamId(tabId: number, origin: string, streamId:
 }
 
 async function startTabCaptureFallback(tabId: number, origin: string): Promise<void> {
+  if (!hasDeepCaptureSupport) return;
   if (captureInFlight.has(tabId) || (await isCaptureActive(tabId))) return;
   captureInFlight.add(tabId);
 
@@ -129,6 +142,9 @@ async function stopTabCaptureFallback(tabId: number): Promise<void> {
 }
 
 async function ensureOffscreenDocument(): Promise<void> {
+  if (!hasOffscreenSupport) {
+    throw new Error("Offscreen documents are not supported in this browser");
+  }
   if (offscreenReady) return offscreenReady;
 
   offscreenReady = (async () => {
@@ -142,7 +158,9 @@ async function ensureOffscreenDocument(): Promise<void> {
       reasons: [chrome.offscreen.Reason.USER_MEDIA],
       justification: chrome.i18n.getMessage("offscreenJustification"),
     });
-  })();
+  })().finally(() => {
+    offscreenReady = null;
+  });
 
   return offscreenReady;
 }
@@ -167,7 +185,7 @@ async function applySettingsToTab(tabId: number, origin: string, settings: SiteS
 
 
 async function activateCaptureFromUserGesture(tab: chrome.tabs.Tab): Promise<void> {
-  if (!tab.id || !tab.url) return;
+  if (!hasDeepCaptureSupport || !tab.id || !tab.url) return;
   const origin = originFromUrl(tab.url);
   try {
     await startTabCaptureFallback(tab.id, origin);
@@ -176,26 +194,23 @@ async function activateCaptureFromUserGesture(tab: chrome.tabs.Tab): Promise<voi
   }
 }
 
-chrome.action.onClicked.addListener((tab) => {
-  void activateCaptureFromUserGesture(tab);
-});
-
-chrome.commands.onCommand.addListener(async (command) => {
-  if (!command.startsWith("capture")) return;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab) await activateCaptureFromUserGesture(tab);
-});
-
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "reset-gain",
-    title: chrome.i18n.getMessage("contextMenuReset"),
-    contexts: ["action"],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create(
+      {
+        id: "reset-gain",
+        title: chrome.i18n.getMessage("contextMenuReset"),
+        contexts: ["action"],
+      },
+      () => {
+        void chrome.runtime.lastError;
+      },
+    );
   });
 });
 
 async function maybeRecoverDeepCapture(tabId: number, origin: string): Promise<void> {
-  if (await isCaptureActive(tabId)) return;
+  if (!hasDeepCaptureSupport || (await isCaptureActive(tabId))) return;
   try {
     const response = (await chrome.tabs.sendMessage(tabId, {
       type: "GET_STATE",
@@ -221,9 +236,17 @@ chrome.commands.onCommand.addListener(async (command) => {
     const fallback = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     tab = fallback[0];
   }
-  if (!tab?.id) return;
+  if (!tab) return;
+
+  if (command === "capture-tab-audio") {
+    await activateCaptureFromUserGesture(tab);
+    return;
+  }
+
+  if (command !== "increase-gain" && command !== "decrease-gain") return;
+  if (!tab.id) return;
   const url = tab.url || (await chrome.tabs.get(tab.id).catch(() => null))?.url;
-  if (!url) return;
+  if (!url || !/^https?:/.test(url)) return;
   const origin = originFromUrl(url);
   const settings = await getSiteSettings(origin);
 
@@ -231,9 +254,10 @@ chrome.commands.onCommand.addListener(async (command) => {
   // consistent with dragging the popup's boost slider, then get converted through the same
   // curve the slider uses so a given step always means the same perceptual jump in loudness.
   const currentSlider = gainToSlider(settings.gain);
-  let nextSlider = currentSlider;
-  if (command === "increase-gain") nextSlider = Math.min(MAX_DISPLAY_PERCENT / 100, currentSlider + 0.25);
-  if (command === "decrease-gain") nextSlider = Math.max(0, currentSlider - 0.25);
+  const nextSlider =
+    command === "increase-gain"
+      ? Math.min(MAX_DISPLAY_PERCENT / 100, currentSlider + 0.25)
+      : Math.max(0, currentSlider - 0.25);
   const nextGain = sliderToGain(nextSlider);
 
   const nextSettings = { ...settings, gain: nextGain };
@@ -241,11 +265,17 @@ chrome.commands.onCommand.addListener(async (command) => {
   await applySettingsToTab(tab.id, origin, nextSettings);
   await maybeRecoverDeepCapture(tab.id, origin);
 
-  chrome.tabs.sendMessage(tab.id, {
-    type: "SHOW_OSD",
-    gain: nextGain,
-    enabled: settings.enabled,
-  } satisfies ExtensionMessage).catch(() => {});
+  chrome.tabs
+    .sendMessage(
+      tab.id,
+      {
+        type: "SHOW_OSD",
+        gain: nextGain,
+        enabled: settings.enabled,
+      } satisfies ExtensionMessage,
+      { frameId: 0 },
+    )
+    .catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -263,7 +293,22 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   })();
 });
 
+const HANDLED_RUNTIME_MESSAGES = new Set([
+  "CONTENT_ATTACHED",
+  "REQUEST_TAB_CAPTURE_HINT",
+  "REQUEST_TAB_CAPTURE",
+  "START_CAPTURE_WITH_STREAM_ID",
+  "STOP_TAB_CAPTURE",
+  "APPLY_SETTINGS_TO_TAB",
+  "GET_TAB_ORIGIN",
+  "IS_CAPTURE_ACTIVE",
+]);
+
 chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string }, sender, sendResponse) => {
+  if (!message || !HANDLED_RUNTIME_MESSAGES.has(message.type)) {
+    return false;
+  }
+
   (async () => {
     switch (message.type) {
       case "CONTENT_ATTACHED": {
@@ -275,6 +320,14 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage & { type: string
       }
       case "REQUEST_TAB_CAPTURE_HINT": {
         if (sender.tab?.id !== undefined) {
+          if (!hasDeepCaptureSupport) {
+            await logDiagnostic(
+              "content-script",
+              "warn",
+              `Normal Web Audio attach failed for ${message.origin} (deep tab capture is not supported in this browser)`,
+            );
+            break;
+          }
           await logDiagnostic("content-script", "warn", `Normal Web Audio attach failed for ${message.origin}, requesting deep capture`);
           await startTabCaptureFallback(sender.tab.id, message.origin);
         }

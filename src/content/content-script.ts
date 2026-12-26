@@ -1,9 +1,8 @@
 import { AudioBooster } from "../lib/audio-booster";
-import { getSiteSettings, setSiteSettings } from "../lib/storage";
+import { getSiteSettings } from "../lib/storage";
 import {
   gainToDb,
   gainToSlider,
-  sliderToGain,
   originFromUrl,
   type ExtensionMessage,
   type SiteSettings,
@@ -40,8 +39,9 @@ function ensureOsd(): void {
   host.style.pointerEvents = "none";
 
   const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `
-    <style>
+
+  const style = document.createElement("style");
+  style.textContent = `
       .se-osd {
         position: fixed;
         top: 28px;
@@ -132,30 +132,62 @@ function ensureOsd(): void {
       .se-osd-fill.is-max {
         background: #ef4444;
       }
-    </style>
-    <div class="se-osd" id="osd">
-      <div class="se-osd-top">
-        <div class="se-osd-left">
-          <span class="se-osd-icon" id="osd-icon">🔊</span>
-          <span class="se-osd-title">Sound Booster</span>
-        </div>
-        <div class="se-osd-val-box">
-          <span class="se-osd-value" id="osd-val">100%</span>
-          <span class="se-osd-db" id="osd-db">+0 dB</span>
-        </div>
-      </div>
-      <div class="se-osd-track">
-        <div class="se-osd-fill" id="osd-fill"></div>
-      </div>
-    </div>
-  `;
+    `;
+
+  const osd = document.createElement("div");
+  osd.className = "se-osd";
+  osd.id = "osd";
+
+  const top = document.createElement("div");
+  top.className = "se-osd-top";
+
+  const left = document.createElement("div");
+  left.className = "se-osd-left";
+
+  const icon = document.createElement("span");
+  icon.className = "se-osd-icon";
+  icon.id = "osd-icon";
+  icon.textContent = "🔊";
+
+  const title = document.createElement("span");
+  title.className = "se-osd-title";
+  title.textContent = "Sound Booster";
+
+  left.append(icon, title);
+
+  const valBox = document.createElement("div");
+  valBox.className = "se-osd-val-box";
+
+  const val = document.createElement("span");
+  val.className = "se-osd-value";
+  val.id = "osd-val";
+  val.textContent = "100%";
+
+  const db = document.createElement("span");
+  db.className = "se-osd-db";
+  db.id = "osd-db";
+  db.textContent = "+0 dB";
+
+  valBox.append(val, db);
+  top.append(left, valBox);
+
+  const track = document.createElement("div");
+  track.className = "se-osd-track";
+
+  const fill = document.createElement("div");
+  fill.className = "se-osd-fill";
+  fill.id = "osd-fill";
+  track.appendChild(fill);
+
+  osd.append(top, track);
+  shadow.append(style, osd);
 
   (document.body || document.documentElement).appendChild(host);
-  osdContainer = shadow.getElementById("osd") as HTMLDivElement;
-  osdValueEl = shadow.getElementById("osd-val");
-  osdBarEl = shadow.getElementById("osd-fill");
-  osdIconEl = shadow.getElementById("osd-icon");
-  osdDbEl = shadow.getElementById("osd-db");
+  osdContainer = osd;
+  osdValueEl = val;
+  osdBarEl = fill;
+  osdIconEl = icon;
+  osdDbEl = db;
 }
 
 function showOsd(gain: number, enabled: boolean): void {
@@ -402,46 +434,6 @@ async function init(): Promise<void> {
       const el = event.target;
       if (!(el instanceof HTMLMediaElement) || !currentEnabled) return;
       void getSiteSettings(tabOrigin).then((s) => attachAll(s));
-    },
-    { capture: true },
-  );
-
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      const isUp =
-        (event.code === "ArrowUp" || event.key === "ArrowUp" || event.key === "Up") &&
-        event.altKey &&
-        (event.shiftKey || !event.ctrlKey);
-      const isDown =
-        (event.code === "ArrowDown" || event.key === "ArrowDown" || event.key === "Down") &&
-        event.altKey &&
-        (event.shiftKey || !event.ctrlKey);
-
-      if (!isUp && !isDown) return;
-
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-
-      void (async () => {
-        const settings = await getSiteSettings(tabOrigin);
-        const currentSlider = gainToSlider(settings.gain);
-        const nextSlider = isUp
-          ? Math.min(5, currentSlider + 0.25)
-          : Math.max(0, currentSlider - 0.25);
-        const nextGain = sliderToGain(nextSlider);
-
-        booster?.setGain(nextGain);
-        showOsd(nextGain, settings.enabled);
-
-        const nextSettings = { ...settings, gain: nextGain };
-        await setSiteSettings(tabOrigin, nextSettings);
-      })();
     },
     { capture: true },
   );

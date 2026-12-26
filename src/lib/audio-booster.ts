@@ -697,13 +697,18 @@ export class AudioBooster {
     }
 
     if (enabled && !this.noiseGateNode) {
-      await this.loadNoiseGateModule();
-      this.noiseGateNode = new AudioWorkletNode(this.ctx, "noise-gate-processor", {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      });
-      this.setNoiseGateThreshold(threshold);
+      try {
+        await this.loadNoiseGateModule();
+        this.noiseGateNode = new AudioWorkletNode(this.ctx, "noise-gate-processor", {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+        });
+        this.setNoiseGateThreshold(threshold);
+      } catch (err) {
+        console.warn("[SoundEnhancer] Failed to enable noise gate AudioWorklet:", err);
+        return;
+      }
     }
 
     this.noiseGateEnabled = enabled;
@@ -722,27 +727,32 @@ export class AudioBooster {
     if (this.normalizationEnabled === enabled) return;
 
     if (enabled && !this.loudnessNode) {
-      await this.loadNormalizationModule();
-      this.kHighpass = this.ctx.createBiquadFilter();
-      this.kHighpass.type = "highpass";
-      this.kHighpass.frequency.value = 38;
-      this.kHighpass.Q.value = 0.5;
+      try {
+        await this.loadNormalizationModule();
+        this.kHighpass = this.ctx.createBiquadFilter();
+        this.kHighpass.type = "highpass";
+        this.kHighpass.frequency.value = 38;
+        this.kHighpass.Q.value = 0.5;
 
-      this.kShelf = this.ctx.createBiquadFilter();
-      this.kShelf.type = "highshelf";
-      this.kShelf.frequency.value = 1500;
-      this.kShelf.gain.value = 4;
+        this.kShelf = this.ctx.createBiquadFilter();
+        this.kShelf.type = "highshelf";
+        this.kShelf.frequency.value = 1500;
+        this.kShelf.gain.value = 4;
 
-      this.loudnessNode = new AudioWorkletNode(this.ctx, "loudness-meter-processor", {
-        numberOfInputs: 1,
-        numberOfOutputs: 0,
-      });
-      this.loudnessNode.port.onmessage = (event: MessageEvent<{ meanSquare: number }>) => {
-        this.handleLoudnessReading(event.data.meanSquare);
-      };
+        this.loudnessNode = new AudioWorkletNode(this.ctx, "loudness-meter-processor", {
+          numberOfInputs: 1,
+          numberOfOutputs: 0,
+        });
+        this.loudnessNode.port.onmessage = (event: MessageEvent<{ meanSquare: number }>) => {
+          this.handleLoudnessReading(event.data.meanSquare);
+        };
 
-      this.kHighpass.connect(this.kShelf);
-      this.kShelf.connect(this.loudnessNode);
+        this.kHighpass.connect(this.kShelf);
+        this.kShelf.connect(this.loudnessNode);
+      } catch (err) {
+        console.warn("[SoundEnhancer] Failed to enable loudness normalization AudioWorklet:", err);
+        return;
+      }
     }
 
     this.normalizationEnabled = enabled;

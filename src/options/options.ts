@@ -64,10 +64,17 @@ function describeEffects(settings: SiteSettings): string {
   }
   if (settings.noiseGateEnabled) parts.push(getMessage("effectNoiseGate"));
   if (settings.mono) parts.push(getMessage("effectMono"));
+  if (Math.abs(settings.pan ?? 0) >= 0.03) {
+    const pan = settings.pan;
+    parts.push(getMessage("effectBalance", [`${pan < 0 ? "L" : "R"} ${Math.round(Math.abs(pan) * 100)}%`]));
+  }
+  if (settings.normalizationEnabled) parts.push(getMessage("effectNormalization"));
+  if (settings.spatialAudio?.enabled) parts.push(getMessage("effectSpatial"));
+  if (settings.bassSaturator?.enabled) parts.push(getMessage("effectBassSaturator"));
   if (!settings.limiterEnabled) parts.push(getMessage("effectLimiterOff"));
-  if (settings.multibandCompressor.enabled) parts.push(getMessage("effectMultiband"));
-  if (settings.deEsser.enabled) parts.push(getMessage("effectDeEsser"));
-  if (settings.notchFilter.enabled) {
+  if (settings.multibandCompressor?.enabled) parts.push(getMessage("effectMultiband"));
+  if (settings.deEsser?.enabled) parts.push(getMessage("effectDeEsser"));
+  if (settings.notchFilter?.enabled) {
     parts.push(getMessage("effectNotch", [String(settings.notchFilter.frequency)]));
   }
   return parts.length > 0 ? parts.join(", ") : getMessage("effectNone");
@@ -79,6 +86,7 @@ async function renderSitesTable(): Promise<void> {
     ([, settings]) =>
       settings.gain !== 1 ||
       !settings.enabled ||
+      !settings.limiterEnabled ||
       settings.eq.subBass !== 0 ||
       settings.eq.bass !== 0 ||
       settings.eq.mid !== 0 ||
@@ -86,12 +94,16 @@ async function renderSitesTable(): Promise<void> {
       settings.eq.treble !== 0 ||
       settings.noiseGateEnabled ||
       settings.mono ||
-      settings.multibandCompressor.enabled ||
-      settings.deEsser.enabled ||
-      settings.notchFilter.enabled,
+      Math.abs(settings.pan ?? 0) >= 0.03 ||
+      settings.normalizationEnabled ||
+      settings.spatialAudio?.enabled ||
+      settings.bassSaturator?.enabled ||
+      settings.multibandCompressor?.enabled ||
+      settings.deEsser?.enabled ||
+      settings.notchFilter?.enabled,
   );
 
-  els.sitesBody.innerHTML = "";
+  els.sitesBody.replaceChildren();
   els.emptyState.hidden = entries.length > 0;
   els.resetAllBtn.hidden = entries.length === 0;
 
@@ -134,12 +146,19 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString();
 }
 
+const hasTabCaptureSupport = typeof chrome.tabCapture?.getMediaStreamId === "function";
+
 async function renderCapturesList(): Promise<void> {
+  if (!hasTabCaptureSupport || !chrome.storage.session) {
+    els.capturesList.replaceChildren();
+    els.capturesEmpty.hidden = true;
+    return;
+  }
   const result = await chrome.storage.session.get("activeCaptures");
   const captures = (result.activeCaptures as Record<number, string> | undefined) ?? {};
   const entries = Object.entries(captures);
 
-  els.capturesList.innerHTML = "";
+  els.capturesList.replaceChildren();
   els.capturesEmpty.hidden = entries.length > 0;
 
   for (const [tabId, origin] of entries) {
@@ -150,7 +169,7 @@ async function renderCapturesList(): Promise<void> {
 }
 
 function renderDiagnosticsList(entries: DiagnosticEntry[]): void {
-  els.diagnosticsList.innerHTML = "";
+  els.diagnosticsList.replaceChildren();
   els.diagnosticsEmpty.hidden = entries.length > 0;
 
   for (const entry of [...entries].reverse()) {
@@ -216,6 +235,10 @@ async function init(): Promise<void> {
   els.defaultGainValue.textContent = `${Math.round(gainToSlider(global.defaultGain) * 100)}%`;
   els.defaultLimiter.checked = global.defaultLimiterEnabled;
   els.tabCaptureFallback.checked = global.useTabCaptureFallback;
+  if (!hasTabCaptureSupport) {
+    const fallbackRow = els.tabCaptureFallback.closest(".row") as HTMLElement | null;
+    if (fallbackRow) fallbackRow.hidden = true;
+  }
   els.defaultBass.value = String(global.defaultEq.bass);
   els.defaultMid.value = String(global.defaultEq.mid);
   els.defaultTreble.value = String(global.defaultEq.treble);
@@ -296,11 +319,20 @@ async function init(): Promise<void> {
 }
 
 async function checkIncognitoStatus(): Promise<void> {
-  chrome.extension.isAllowedIncognitoAccess((allowed) => {
+  try {
+    if (typeof chrome.extension?.isAllowedIncognitoAccess !== "function") {
+      els.incognitoStatus.textContent = getMessage("incognitoDisabled");
+      return;
+    }
+    const allowed = await new Promise<boolean>((resolve) => {
+      chrome.extension.isAllowedIncognitoAccess((res) => resolve(Boolean(res)));
+    });
     els.incognitoStatus.textContent = getMessage(
       allowed ? "incognitoEnabled" : "incognitoDisabled",
     );
-  });
+  } catch {
+    els.incognitoStatus.textContent = getMessage("incognitoDisabled");
+  }
 }
 
 void init();

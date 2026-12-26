@@ -1,6 +1,6 @@
 # Privacy Policy — Sound Enhancer
 
-Last updated: 2026-08-19
+Last updated: 2026-12-26
 
 ## Summary
 
@@ -10,74 +10,91 @@ backend server and makes no network requests of its own.
 
 ## What the extension does
 
-Sound Enhancer boosts tab audio volume, and applies a 3-band equalizer,
-noise gate, mono downmix, stereo balance, and loudness (LUFS) normalization
-— all by processing sound through the Web Audio API directly in your
-browser, with a safety limiter so boosted audio doesn't clip or distort.
+Sound Enhancer boosts tab audio volume up to 500% and provides a local
+audio toolkit powered by the Web Audio API:
 
-For the small number of sites whose own scripts already claim the audio
-element for their own Web Audio processing (a browser-level restriction —
-an element can only be connected to Web Audio once, ever), the extension
-falls back to `chrome.tabCapture` to capture and process the tab's audio
-stream instead. This fallback is only ever triggered in direct response to
-something you do (opening the popup, using the keyboard shortcut, or the
-right-click menu item) — never silently in the background without your
-involvement.
+- 5-band equalizer (60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz, ±15 dB)
+- Soft-clip peak limiter
+- Noise gate (`AudioWorklet`)
+- Loudness normalization (LUFS)
+- Mono downmix and L/R stereo balance
+- 3D spatial audio (Mid/Side stereo widening)
+- Psychoacoustic bass saturator
+- 3-band multiband compressor, de-esser, and notch filter (including 50/60 Hz hum presets)
+- Presets: Normal, Music, Podcast, Movie, Bass+
+- Per-site saved settings and a 28-band spectrum meter
+
+### Tab capture fallback (Chromium browsers only)
+
+On **Google Chrome, Microsoft Edge, and Opera**, for sites whose own scripts
+already claim the `<audio>`/`<video>` element for Web Audio processing (a
+browser-level one-time connection restriction), the extension can fall back to
+`tabCapture` + an `offscreen` document to process the tab's audio stream in
+memory. This fallback is only triggered in direct response to a user action
+(opening the popup, using the keyboard shortcut, or clicking the manual
+capture button) — never silently in the background without user involvement.
+
+On **Mozilla Firefox**, the `tabCapture` and `offscreen` APIs are not
+supported by the browser, so the Firefox build omits those permissions and
+processes audio exclusively via the direct Web Audio API path.
 
 ## Data collected
 
 None. Specifically:
 
 - **No audio, video, or tab content is ever recorded, saved, or transmitted
-  anywhere.** Audio captured via `chrome.tabCapture` (for the fallback path
-  above) is processed entirely in memory, in an offscreen document, and
-  routed straight back to your speakers — it is never written to disk or
-  sent over the network.
+  anywhere.** Audio processed directly or via `tabCapture` (Chromium only) is
+  handled strictly in memory and routed back to your speakers — it is never
+  written to disk or sent over the network.
 - **No browsing history, page content, or personal information is read or
-  stored**, beyond the minimum needed to remember your own per-site volume/
-  EQ/effects preferences (see below).
+  stored**, beyond the minimum origin key (`https://example.com`) needed to
+  remember your own per-site audio preferences.
 - **No analytics, telemetry, or crash-reporting SDKs** are included.
-- **No third-party scripts, trackers, or ad networks** are embedded.
+- **No third-party scripts, trackers, or ad networks** are embedded. Fonts
+  are bundled locally inside the extension package.
 - The built-in diagnostics log (visible on the Settings page, useful when
-  troubleshooting a specific site) never leaves your device either — it's
-  local browser storage you can view, copy, or clear yourself at any time.
+  troubleshooting a specific site) never leaves your device — it lives in
+  local browser storage and can be copied or cleared at any time.
 
 ## What is stored, and where
 
 The only data the extension stores is your own preferences and local
 diagnostic log:
 
-- Per-site settings (boost level, EQ, noise gate, mono, balance,
-  normalization, enabled/disabled)
-- Global defaults you configure on the Settings page
-- A short rolling log of recent capture-related events (last ~60 entries),
-  purely for your own troubleshooting
+- Per-site settings (boost level, enabled state, EQ, limiter, noise gate,
+  mono, balance, normalization, 3D spatial audio, bass saturator, multiband
+  compressor, de-esser, notch filter)
+- Global defaults and UI language preference configured on the Settings page
+- A short rolling log of recent capture-related events (last 60 entries) for
+  local troubleshooting
+- Active tab-capture session IDs in ephemeral `storage.session` memory
+  (Chromium browsers only, cleared when the browser closes)
 
-This is stored using the browser's built-in `chrome.storage` API
-(`storage.sync` when available — so it can follow you across your own
-signed-in Chrome instances via Google's own sync; Sound Enhancer has no
-part in that transport — otherwise `storage.local`). It never leaves your
-browser through any channel controlled by this extension.
+Preferences are stored using the browser's built-in `storage` API
+(`storage.sync` when available — synced only by your browser vendor's own
+account sync, if you turned it on; Sound Enhancer has no part in that
+transport — otherwise `storage.local`). Nothing leaves your browser through
+any channel controlled by this extension.
 
 ## Why each permission is needed
 
-| Permission | Why it's needed |
-|---|---|
-| `storage` | Save your per-site volume/EQ/effects preferences and the local diagnostics log. |
-| `activeTab` | Identify the tab you're adjusting when you use the popup, and support the keyboard-shortcut and right-click recovery paths described above. |
-| `scripting` | Inject the audio-processing script into the page you're viewing. |
-| `host_permissions: <all_urls>` | The extension needs to run on whatever site you're currently watching/listening to — it can't know in advance which site that will be. |
-| `tabCapture` | Fallback path for sites that already claim the audio element for their own Web Audio processing (see "What the extension does" above). Only ever triggered by something you directly do. |
-| `offscreen` | Required by Chrome to process the `tabCapture` audio stream in Manifest V3 (service workers cannot access media APIs directly). |
-| `contextMenus` | Adds a right-click option on the toolbar icon to quickly reset volume to 100%. |
+| Permission | Browsers | Why it's needed |
+|---|---|---|
+| `storage` | Chrome, Edge, Opera, Firefox | Save your per-site audio preferences, global defaults, language choice, and local diagnostics log. |
+| `activeTab` | Chrome, Edge, Opera, Firefox | Identify the tab you're adjusting when using the popup, keyboard shortcuts, or toolbar context menu. |
+| `scripting` | Chrome, Edge, Opera, Firefox | Support script/audio-processing access on the active tab when needed. |
+| `host_permissions: <all_urls>` | Chrome, Edge, Opera, Firefox | The extension must work on whatever website you are watching or listening to — it cannot know those sites in advance. |
+| `contextMenus` | Chrome, Edge, Opera, Firefox | Adds a right-click option on the toolbar icon to quickly reset the current tab to 100%. |
+| `tabCapture` | Chrome, Edge, Opera only | Fallback audio path for sites that already claim the media element for their own Web Audio processing. Omitted from the Firefox build. |
+| `offscreen` | Chrome, Edge, Opera only | Required by Chromium Manifest V3 to process the `tabCapture` audio stream, because service workers have no audio/DOM APIs. Omitted from the Firefox build. |
 
-## Incognito mode
+## Private / Incognito mode
 
-Like every Chrome extension, Sound Enhancer is disabled in Incognito
-windows by default — Chrome never enables this automatically, for your
-privacy. You can turn it on yourself at `chrome://extensions` → Sound
-Enhancer → Details → "Allow in Incognito." The Settings page shows your
-current status either way.
+Like every browser extension, Sound Enhancer is disabled in Private /
+Incognito windows by default. You can enable it manually on your browser's
+extensions page (`chrome://extensions`, `edge://extensions`,
+`opera://extensions`, or `about:addons`). The Settings page shows the
+current status.
 
 ## Changes to this policy
 
@@ -87,4 +104,5 @@ version update.
 
 ## Contact
 
-For questions about this policy, open an issue in the project repository.
+For questions about this policy, open an issue in the project repository:
+https://github.com/INTICH082/VolumeBooster/issues

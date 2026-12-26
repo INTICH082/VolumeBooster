@@ -1,126 +1,193 @@
-# Chrome Web Store — Listing Checklist
+# Store Listing & Submission Checklist — Sound Enhancer v1.21.2
 
-Copy-paste ready content for the Developer Dashboard
-(https://chrome.google.com/webstore/devconsole).
+Copy-paste ready texts and submission checklists for:
+- **Microsoft Edge Add-ons** (Partner Center)
+- **Opera Add-ons** (addons.opera.com/developer)
+- **Firefox Add-ons (AMO)** (addons.mozilla.org/developers)
+- **Chrome Web Store** (Developer Dashboard)
 
-## Basic info
+---
 
-**Name** (auto-filled from manifest, don't need to retype):
-Sound Enhancer — Boost, EQ & Noise Gate
+## Packages produced by `npm run package:all`
 
-**Summary** (132 char limit, shown in search results):
-> Boost tab volume beyond 100%, EQ, noise gate, mono & balance, loudness
-> normalization. Safe limiter, per-site memory.
+| File | Upload to |
+|---|---|
+| `release/sound-enhancer.zip` | Chrome Web Store, **Microsoft Edge Add-ons**, **Opera Add-ons** |
+| `release/sound-enhancer-firefox.zip` | **Firefox Add-ons (AMO)** |
+| `release/sound-enhancer-source.zip` | Source code upload for **Firefox Add-ons (AMO)** |
 
-**Category**: Productivity (or "Tools" if offered as a separate option)
+Pre-generated store graphics in `release/store-assets/`:
+- `edge-logo-300x300.png` — required 300×300 logo for Microsoft Edge Add-ons
+- `store-icon-128x128.png` — 128×128 icon
+- `store-icon-512x512.png` — 512×512 high-res icon
 
-**Language**: English (primary) — add Russian as an additional listing
-language once you have the store console open; the extension's own UI
-already supports both via `_locales/`.
+---
 
-## Detailed description (long-form, no strict char limit but keep it scannable)
+## Basic info (EN / RU)
+
+**Name** (auto-filled from manifest):
+- `Sound Enhancer`
+
+**Short summary (≤ 132 chars — matches `manifest.json` `extDescription`):**
+- **EN (114 chars):**
+  > Boost tab volume up to 500% with a 5-band EQ, 3D spatial audio, bass saturator, noise gate, and safe peak limiter.
+- **RU (122 chars):**
+  > Усиление громкости до 500%, 5-полосный эквалайзер, 3D-звук, сатуратор баса, шумоподавитель и лимитер для вкладок браузера.
+
+**Category:** Productivity / Utilities (or Audio & Video / Accessibility depending on store taxonomy)
+
+**Languages:** English (primary), Russian (`_locales/ru/`)
+
+**Privacy Policy URL:**
+Host `PRIVACY.md` publicly (e.g. GitHub raw/blob or GitHub Pages URL such as `https://github.com/INTICH082/VolumeBooster/blob/main/PRIVACY.md`) and paste that live URL into every store dashboard.
+
+---
+
+## Detailed description — English (Chromium: Chrome / Edge / Opera)
 
 ```
-Sound Enhancer boosts audio on any tab beyond your speaker or headphone
-ceiling — with a full audio toolkit and a safety limiter so boosted audio
-never clips or distorts.
+Sound Enhancer boosts audio on any tab up to 500% (+20 dB) with a complete
+local DSP audio toolkit and a safety peak limiter to prevent clipping and
+distortion.
 
 FEATURES
-• Volume boost up to 500%, with a soft-clip limiter that only touches true
-  peaks — quiet and mid-level audio stays untouched
-• 3-band equalizer: bass / mid / treble, ±15 dB each, with a live curve
-  so you can see what you're doing
-• Noise gate — real signal-based noise reduction, not a gimmick toggle
-• Loudness normalization (LUFS) — auto-levels quiet and loud sources
-  toward a target you choose, so volume doesn't jump between sites
-• Mono downmix and L/R balance — useful for one-sided hearing loss or
-  fixing an unbalanced mix
-• Ready-made presets: Music, Podcast/Voice, Movie, Bass+
-• Live frequency-spectrum meter (28-band, log-scaled) and current-loudness
-  readout
-• Per-site memory — set it once per site, it stays that way
-• Works even on sites that already process audio themselves (like YouTube)
-  via an automatic tab-capture fallback, recoverable with one click if it
-  doesn't kick in on its own
-• Built-in diagnostics panel — see exactly what happened if a site gives
-  you trouble, and copy the log with one click when asking for help
-• Automatically pauses audio processing on silent/idle tabs to save CPU
-  and battery — resumes instantly when playback starts again
+• Volume boost up to 500% with a smooth perceptual curve and soft-clip peak
+  limiter (with clipping warning & high-volume safety advisory above 300%)
+• 5-band equalizer: Sub (60 Hz), Bass (250 Hz), Mid (1 kHz), Presence (4 kHz),
+  Treble (12 kHz), ±15 dB each, with a live SVG frequency curve
+• Ready-made presets: Normal, Music, Podcast, Movie, Bass+
+• Noise gate — real signal-based AudioWorklet noise reduction
+• Loudness normalization (LUFS) — auto-levels quiet and loud sources toward
+  your target loudness
+• Mono downmix and L/R stereo balance
+• 3D Spatial Audio — Mid/Side stereo widening control
+• Bass Saturator — adds subtle low-end harmonics for small speakers
+• Advanced DSP tools: 3-band multiband compressor, de-esser, and notch filter
+  with 50 Hz / 60 Hz hum presets
+• Live 28-band logarithmic spectrum meter
+• Per-site memory — saved settings follow each domain automatically
+• Keyboard shortcuts (Alt+Shift+Up / Alt+Shift+Down) with on-screen OSD,
+  plus Alt+Shift+C to trigger manual tab capture
+• Works even on sites that already route audio through Web Audio (such as
+  YouTube) via an automatic tab-capture fallback with one-click manual trigger
+• Built-in diagnostics panel on the Settings page (local only, copy/clear)
+• Automatic idle suspend when media pauses to save CPU and battery
+• English and Russian interface with quick language switcher
 
 PRIVACY
-No data collection, no analytics, no ads, no network requests. Everything
-runs locally in your browser, including the built-in diagnostics log. Full
-privacy policy: [link to hosted PRIVACY.md — see "Before you submit" below]
-
-PERMISSIONS
-This extension requests broad host permissions (all sites) because it needs
-to work on whatever page you're currently watching or listening to — it has
-no way to know that in advance. See the privacy policy for a full breakdown
-of every permission and why it's needed.
+Zero data collection, no analytics, no ads, no external network requests.
+All audio processing and fonts are 100% local in your browser.
 ```
 
-## Screenshots (1280×800 or 640×400, need at least 1, ideally 3-5)
+## Detailed description — English (Firefox Add-ons / AMO)
 
-You said you'll handle these yourself — for reference, the most useful
-shots tend to be:
-1. Popup open on a real site, slider boosted, VU meter + live EQ curve
-   active
-2. The equalizer + presets area, mid-adjustment
-3. Options page: per-site table + diagnostics panel
-4. The loudness-normalization / balance controls, since they're less
-   obvious from the name alone
+Use the same text as above, replacing the `tab-capture` bullets with:
 
-## Promotional images (optional, you're generating these yourself)
+```
+• Keyboard shortcuts (Alt+Shift+Up / Alt+Shift+Down) with on-screen OSD
+• Processes audio directly via the Web Audio API (note: Firefox does not
+  provide tabCapture/offscreen APIs, so sites that restrict direct Web Audio
+  attachment or cross-origin media without CORS cannot be captured via fallback)
+```
 
-- Small tile: 440×280
-- Marquee: 1400×560
+## Detailed description — Русский (для Edge / Opera / Firefox)
 
-## Privacy practices tab (required as of the current CWS dashboard)
+```
+Sound Enhancer усиливает громкость звука на любой вкладке до 500% (+20 дБ)
+и включает полный набор локальной DSP-обработки с пиковым лимитером для
+защиты от клиппинга и искажений.
 
-You'll be asked to declare data usage. Answers based on this extension:
+ВОЗМОЖНОСТИ
+• Усиление громкости до 500% с плавной перцептивной кривой и мягким пиковым
+  лимитером (с индикацией клиппинга и предупреждением выше 300%)
+• 5-полосный эквалайзер: Саб (60 Гц), Бас (250 Гц), Середина (1 кГц),
+  Присутствие (4 кГц), Верх (12 кГц), ±15 дБ, с живой SVG-кривой
+• Готовые пресеты: Обычный, Музыка, Подкаст, Кино, Бас+
+• Шумоподавитель (Noise Gate) на базе AudioWorklet
+• Нормализация громкости (LUFS) с настройкой целевого уровня
+• Моно-режим и стереобаланс (L/R)
+• 3D Пространственный звук (расширение стереобазы Mid/Side)
+• Сатуратор баса (синтез гармоник для компактных динамиков)
+• Продвинутая обработка: 3-полосный многополосный компрессор, де-эссер и
+  Notch-фильтр с пресетами 50 Гц / 60 Гц
+• Живой 28-полосный логарифмический спектроанализатор
+• Память настроек отдельно для каждого сайта
+• Горячие клавиши Alt+Shift+Up / Alt+Shift+Down с экранным OSD-индикатором
+• Панель локальной диагностики на странице настроек
+• Автоматическая приостановка обработки на паузе для экономии CPU и батареи
+• Интерфейс на русском и английском языках с быстрым переключением
 
-- **Does the item collect or use user data?** No
-- **Purpose**: N/A (nothing collected)
-- **Single Purpose description**: "Boosts and processes tab audio volume,
-  equalization, and related sound effects, entirely locally."
+ПРИВАТНОСТЬ
+Расширение не собирает и не передаёт никакие данные, не содержит аналитики,
+рекламы и сторонних сетевых запросов. Вся обработка и шрифты — 100% локально.
+```
 
-## Permission justifications (required text boxes for sensitive permissions)
+*(Для Chromium-версий Edge/Opera можно добавить пункт про резервный захват вкладки `tabCapture` и горячую клавишу `Alt+Shift+C`; для Firefox честно указать, что Firefox не поддерживает `tabCapture`/`offscreen` и используется прямой Web Audio.)*
 
-**host_permissions `<all_urls>`:**
-> The extension processes audio on whatever site the user is currently
-> using. Since this could be any website, broad host access is required to
-> inject the audio-processing script regardless of which site is active.
+---
 
-**`tabCapture`:**
-> Fallback audio path for sites whose own page scripts already claim the
-> media element for Web Audio processing (a browser-level one-time-connection
-> restriction), which otherwise silently blocks the extension's normal
-> per-element audio boosting. Only triggered in direct response to a user
-> action (opening the extension popup, a keyboard shortcut, or the
-> right-click menu item) — never automatically in the background without
-> user involvement.
+## Permission justifications (for all stores)
 
-**`offscreen`:**
-> Required by Manifest V3 to process the `tabCapture` audio stream, since
-> service workers cannot access media/audio APIs directly.
+- **Data collection:** None (`data_collection_permissions.required: ["none"]` in Firefox manifest).
+- **Single purpose:** "Boosts and processes tab audio volume, equalization, and related sound effects, entirely locally in the browser."
+- **`host_permissions: <all_urls>`:**
+  > The extension processes audio on whichever website the user is currently watching or listening to. Broad host access is required because it cannot know those domains in advance.
+- **`storage`:**
+  > Stores per-site audio settings, global defaults, UI language preference, and the local diagnostics log.
+- **`activeTab` / `scripting`:**
+  > Identifies the active tab when adjusting audio from the popup, keyboard shortcuts, or toolbar context menu.
+- **`contextMenus`:**
+  > Adds a right-click action on the toolbar icon to reset the current tab's volume boost to 100%.
+- **`tabCapture` (Chrome / Edge / Opera only; omitted in Firefox):**
+  > Fallback audio path for sites whose own scripts already claim the media element for Web Audio processing (a browser-level one-time connection restriction). Triggered only in response to direct user actions (opening the popup, pressing the capture shortcut, or clicking the manual capture button).
+- **`offscreen` (Chrome / Edge / Opera only; omitted in Firefox):**
+  > Required by Chromium Manifest V3 to process the `tabCapture` audio stream, because service workers cannot access media/audio APIs directly.
 
-**`scripting` / `activeTab`:**
-> Used to inject the audio-processing script into the active tab, identify
-> which tab the user is adjusting from the popup, and support the keyboard
-> shortcut / right-click recovery paths for the tabCapture fallback above.
+---
 
-## Before you submit
+## Store-specific checklists
 
-1. **Host `PRIVACY.md` somewhere public** (GitHub Pages, a gist, or any
-   static page) and paste that URL into the "Privacy policy URL" field —
-   the Dashboard requires a live URL, not just a bundled file.
-2. Run `npm run package` for a fresh `release/sound-enhancer.zip` and upload
-   that (not the source folder).
-3. New Chrome Web Store developer accounts pay a one-time $5 registration fee.
-4. First-time review typically takes a few days to ~2 weeks; expect at least
-   one round of questions given the `tabCapture` + broad host permissions —
-   the justification text above should cover the likely questions.
-5. Before submitting, do a final smoke test on a handful of real, different
-   sites (not just one) — a past internal regression here only showed up
-   when testing beyond a single site, so it's worth the extra ten minutes
-   before this goes out publicly.
+### 1. Microsoft Edge Add-ons
+- Upload `release/sound-enhancer.zip` in Partner Center.
+- Upload `release/store-assets/edge-logo-300x300.png` as the store logo (300×300 PNG).
+- Add at least 1 screenshot (`1280×800` or `640×400`), ideally 3–5.
+- Paste the privacy policy URL, short summary, detailed description (EN + optional RU), and permission justifications.
+- Developer registration for Edge Add-ons is free.
+
+### 2. Opera Add-ons
+- Upload `release/sound-enhancer.zip` in `addons.opera.com/developer` (`minimum_chrome_version: "120"` maps to Opera 106+).
+- Provide screenshots (`1280×800` or `640×400`), icon (`128×128` — `release/store-assets/store-icon-128x128.png` if requested separately), privacy policy URL, and permission justifications (`<all_urls>`, `tabCapture`, `offscreen`).
+- Developer registration for Opera Add-ons is free.
+
+### 3. Firefox Add-ons (AMO)
+- Upload `release/sound-enhancer-firefox.zip` in `addons.mozilla.org/developers`.
+- **Before the first upload:** confirm `browser_specific_settings.gecko.id` in `scripts/copy-static.mjs` (currently `"sound-enhancer@intich082.github.io"`). It cannot be changed after first publication.
+- When AMO asks **"Does your add-on require source code?"**, select **Yes** (bundles are minified by esbuild) and upload `release/sound-enhancer-source.zip`.
+- **Notes to Reviewer / Build Instructions:**
+  ```
+  Environment: Node.js 20+ (packaged with Node 26 / npm 11)
+  Commands:
+    npm ci
+    npm run package:firefox
+  Output:
+    dist-firefox/
+    release/sound-enhancer-firefox.zip
+
+  Note: Firefox does not support tabCapture/offscreen APIs, so the Firefox
+  build omits those permissions and offscreen files and runs exclusively via
+  the direct Web Audio API path.
+  ```
+- Recommended before submitting (when online):
+  ```
+  npx addons-linter release/sound-enhancer-firefox.zip
+  ```
+  and load `dist-firefox/manifest.json` via `about:debugging` → **This Firefox** → **Load Temporary Add-on** to smoke-test popup layout, vertical EQ sliders, language switch, and two-click reset.
+- Note: the built-in Handbook (`guide/guide.html`) body copy is currently Russian-only even when the UI is switched to English — consider translating it in a future update or mentioning it in the listing if needed.
+
+---
+
+## Screenshots to prepare (recommended for all stores)
+1. Popup open on a real media site: boost slider active, spectrum meter lit, 5-band EQ curve visible.
+2. Effects section expanded: limiter, noise gate, LUFS normalization, 3D Spatial Audio, Bass Saturator.
+3. Advanced section expanded: multiband compressor, de-esser, notch filter (50/60 Hz).
+4. Settings & Diagnostics page (`options/options.html`): defaults, per-site table, diagnostics panel.

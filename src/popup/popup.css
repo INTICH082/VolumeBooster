@@ -252,6 +252,27 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   outline-offset: 2px;
 }
 
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  border: none;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18);
+}
+
+input[type="range"]:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .capture-note {
   margin: 12px 18px 0;
   font-size: 11px;
@@ -369,6 +390,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
+  list-style: none;
 }
 
 .collapsible summary::-webkit-details-marker {
@@ -486,6 +508,12 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   cursor: pointer;
 }
 
+@supports (-moz-appearance: none) {
+  .eq-slider {
+    appearance: none;
+  }
+}
+
 .eq-slider::-webkit-slider-runnable-track {
   width: 3px;
   border-radius: 2px;
@@ -523,6 +551,47 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 
 .eq-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.eq-slider::-moz-range-track {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--line);
+  border: none;
+}
+
+.eq-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18);
+}
+
+.eq-slider--subBass::-moz-range-thumb {
+  border: 2.5px solid #8a5cf6;
+}
+
+.eq-slider--bass::-moz-range-thumb {
+  border: 2.5px solid var(--accent);
+}
+
+.eq-slider--mid::-moz-range-thumb {
+  border: 2.5px solid #2e93e6;
+}
+
+.eq-slider--presence::-moz-range-thumb {
+  border: 2.5px solid #e6a72e;
+}
+
+.eq-slider--treble::-moz-range-thumb {
+  border: 2.5px solid var(--safe);
+}
+
+.eq-slider:focus-visible::-moz-range-thumb {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -841,6 +910,15 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 
 .icon-btn:hover .opt-icon--reset-all {
   transform: rotate(-50deg);
+}
+
+.icon-btn.is-confirming {
+  background: rgba(224, 65, 61, 0.14);
+  outline: 1.5px solid var(--hot);
+}
+
+.icon-btn.is-confirming .opt-icon {
+  background-color: var(--hot);
 }
 
 @media (prefers-reduced-motion: reduce) {

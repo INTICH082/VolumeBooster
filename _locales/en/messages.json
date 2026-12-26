@@ -14,6 +14,9 @@
   "cmdDecreaseGain": {
     "message": "Decrease volume boost by 25%"
   },
+  "cmdCaptureTabAudio": {
+    "message": "Capture current tab audio"
+  },
   "contextMenuReset": {
     "message": "Sound Enhancer: reset this tab to 100%"
   },
@@ -275,6 +278,9 @@
   "optionsResetAllConfirm": {
     "message": "Reset boost settings for all sites? This cannot be undone."
   },
+  "resetAllConfirmClick": {
+    "message": "Click again to confirm resetting all sites"
+  },
   "incognitoCard": {
     "message": "Incognito mode"
   },
@@ -288,7 +294,7 @@
     "message": "✗ Not allowed in incognito windows yet"
   },
   "incognitoHint": {
-    "message": "Disabled by default for every extension, for privacy — Chrome never turns this on automatically. To enable: chrome://extensions → Sound Enhancer → Details → \"Allow in Incognito\"."
+    "message": "Disabled by default for every extension, for privacy — browsers never turn this on automatically. Enable it on your browser's extensions page (chrome://extensions, edge://extensions, opera://extensions, or about:addons)."
   },
   "optionsEmptyState": {
     "message": "No sites with modified boost yet."
@@ -322,6 +328,21 @@
   },
   "effectMono": {
     "message": "mono"
+  },
+  "effectBalance": {
+    "message": "balance $VAL$",
+    "placeholders": {
+      "val": { "content": "$1" }
+    }
+  },
+  "effectNormalization": {
+    "message": "LUFS norm"
+  },
+  "effectSpatial": {
+    "message": "3D spatial"
+  },
+  "effectBassSaturator": {
+    "message": "bass saturator"
   },
   "effectLimiterOff": {
     "message": "limiter off"

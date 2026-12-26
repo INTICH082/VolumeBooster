@@ -14,6 +14,9 @@
   "cmdDecreaseGain": {
     "message": "Уменьшить усиление на 25%"
   },
+  "cmdCaptureTabAudio": {
+    "message": "Захватить звук текущей вкладки"
+  },
   "contextMenuReset": {
     "message": "Sound Enhancer: сбросить эту вкладку на 100%"
   },
@@ -275,6 +278,9 @@
   "optionsResetAllConfirm": {
     "message": "Сбросить настройки усиления для всех сайтов? Это необратимо."
   },
+  "resetAllConfirmClick": {
+    "message": "Нажмите ещё раз для сброса всех сайтов"
+  },
   "incognitoCard": {
     "message": "Режим инкогнито"
   },
@@ -288,7 +294,7 @@
     "message": "✗ Пока не разрешено в окнах инкогнито"
   },
   "incognitoHint": {
-    "message": "Отключено по умолчанию у любого расширения — в целях приватности Chrome никогда не включает это сам. Чтобы включить: chrome://extensions → Sound Enhancer → Подробнее → «Разрешить в режиме инкогнито»."
+    "message": "Отключено по умолчанию у любого расширения — в целях приватности браузеры никогда не включают это сами. Включить можно на странице расширений (chrome://extensions, edge://extensions, opera://extensions или about:addons)."
   },
   "optionsEmptyState": {
     "message": "Пока нет ни одного сайта с изменённым усилением."
@@ -322,6 +328,21 @@
   },
   "effectMono": {
     "message": "моно"
+  },
+  "effectBalance": {
+    "message": "баланс $VAL$",
+    "placeholders": {
+      "val": { "content": "$1" }
+    }
+  },
+  "effectNormalization": {
+    "message": "LUFS норма"
+  },
+  "effectSpatial": {
+    "message": "3D звук"
+  },
+  "effectBassSaturator": {
+    "message": "сатуратор баса"
   },
   "effectLimiterOff": {
     "message": "лимитер выкл"

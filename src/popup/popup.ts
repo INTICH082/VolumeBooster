@@ -42,7 +42,7 @@ function refreshPresetLabels(): void {
 
 function buildPresetButtons(): HTMLButtonElement[] {
   const container = document.getElementById("presets") as HTMLElement;
-  container.innerHTML = "";
+  container.replaceChildren();
   return AUDIO_PRESETS.map((preset) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -148,9 +148,14 @@ let currentLanguage: SupportedLocale = resolveEffectiveLocale("auto");
 const RU_FLAG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="18" height="12" class="flag-icon"><g fill-rule="evenodd" stroke-width="1pt"><path fill="#fff" d="M0 0h640v160H0z"/><path fill="#0039a6" d="M0 160h640v160H0z"/><path fill="#d52b1e" d="M0 320h640v160H0z"/></g></svg>`;
 const GB_FLAG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="18" height="12" class="flag-icon"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#fff" d="m75 0 244 181L562 0h78v62L400 241l240 178v61h-80L320 301 81 480H0v-60l239-179L0 64V0h75z"/><path fill="#c8102e" d="m424 288 216 159v33h-44L380 318l44-30zm-208 0-44 30L0 448v32h43l193-144-20-48zM640 0v10l-200 150 20 48L640 68V0zm-407 192L40 42H0V0l213 162 20 30z"/><path fill="#fff" d="M240 0h160v480H240zM0 160h640v160H0z"/><path fill="#c8102e" d="M266 0h108v480H266zM0 186h640v108H0z"/></svg>`;
 
+function parseFlagSvg(svgMarkup: string): SVGElement {
+  const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+  return document.importNode(doc.documentElement, true) as unknown as SVGElement;
+}
+
 function updateLangToggleIcon(lang: SupportedLocale): void {
   // Shows the flag of the current active language (RU for Russian, GB for English)
-  els.langToggleFlag.innerHTML = lang === "ru" ? RU_FLAG_SVG : GB_FLAG_SVG;
+  els.langToggleFlag.replaceChildren(parseFlagSvg(lang === "ru" ? RU_FLAG_SVG : GB_FLAG_SVG));
 }
 
 async function initLanguage(): Promise<void> {
@@ -183,7 +188,7 @@ const meterBarNodes: MeterBarNode[] = [];
 const peakHoldLevels: number[] = new Array(METER_BAR_COUNT).fill(0);
 
 function buildMeterBars(): void {
-  els.meterBars.innerHTML = "";
+  els.meterBars.replaceChildren();
   meterBarNodes.length = 0;
   for (let i = 0; i < METER_BAR_COUNT; i++) {
     const bar = document.createElement("div");
@@ -561,8 +566,15 @@ async function applyBassSaturator(): Promise<void> {
   await updateAndSyncSettings({ bassSaturator });
 }
 
+const hasTabCaptureSupport = typeof chrome.tabCapture?.getMediaStreamId === "function";
+
 async function checkDeepCaptureStatus(): Promise<void> {
   if (activeTabId === null) return;
+  if (!hasTabCaptureSupport) {
+    els.forceCaptureBtn.hidden = true;
+    els.captureNote.hidden = true;
+    return;
+  }
   els.forceCaptureBtn.hidden = false;
 
   try {
@@ -644,12 +656,34 @@ async function refreshCaptureActiveLabel(): Promise<void> {
   } catch {}
 }
 
+let resetConfirmTimer: number | undefined;
+
+function clearResetConfirmation(): void {
+  if (resetConfirmTimer !== undefined) {
+    window.clearTimeout(resetConfirmTimer);
+    resetConfirmTimer = undefined;
+  }
+  els.resetAllBtn.classList.remove("is-confirming");
+  const defaultTitle = getMessage("resetAllBtnTitle");
+  els.resetAllBtn.title = defaultTitle;
+  els.resetAllBtn.setAttribute("aria-label", defaultTitle);
+}
+
 async function resetAllSettings(): Promise<void> {
   if (activeTabId === null) return;
 
-  const confirmed = window.confirm(getMessage("optionsResetAllConfirm"));
-  if (!confirmed) return;
+  // Two-step inline confirmation instead of window.confirm(), which can close
+  // the extension popup prematurely in Firefox.
+  if (!els.resetAllBtn.classList.contains("is-confirming")) {
+    els.resetAllBtn.classList.add("is-confirming");
+    const confirmTitle = getMessage("resetAllConfirmClick");
+    els.resetAllBtn.title = confirmTitle;
+    els.resetAllBtn.setAttribute("aria-label", confirmTitle);
+    resetConfirmTimer = window.setTimeout(clearResetConfirmation, 4000);
+    return;
+  }
 
+  clearResetConfirmation();
   els.resetAllBtn.disabled = true;
   try {
     const all = await getAllSiteSettings();
@@ -687,7 +721,7 @@ async function resetAllSettings(): Promise<void> {
 }
 
 async function requestDeepCapture(): Promise<void> {
-  if (activeTabId === null) return;
+  if (activeTabId === null || !hasTabCaptureSupport) return;
   els.captureError.hidden = true;
   els.forceCaptureBtn.disabled = true;
 
@@ -961,6 +995,10 @@ function setControlsDisabled(disabled: boolean): void {
   els.panSlider.disabled = disabled;
   els.normalizationToggle.disabled = disabled;
   els.targetLufs.disabled = disabled;
+  els.spatialToggle.disabled = disabled;
+  els.spatialWidth.disabled = disabled;
+  els.bassSatToggle.disabled = disabled;
+  els.bassSatAmount.disabled = disabled;
   els.eqSubBass.disabled = disabled;
   els.eqBass.disabled = disabled;
   els.eqMid.disabled = disabled;
